@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Department;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -47,6 +48,7 @@ class AdminController extends Controller
         $search = $validated['search'] ?? '';
 
         $users = User::query()
+            ->with('department')
             ->when($search, function ($query) use ($search): void {
                 $query->where(function ($query) use ($search): void {
                     $query
@@ -79,7 +81,9 @@ class AdminController extends Controller
      */
     public function create(): View
     {
-        return view('admin.users.create');
+        return view('admin.users.create', [
+            'departments' => Department::query()->orderBy('name')->get(),
+        ]);
     }
 
     /**
@@ -114,10 +118,10 @@ class AdminController extends Controller
                     'employee',
                 ]),
             ],
-            'department' => [
-                'nullable',
-                'string',
-                'max:255',
+            'department_id' => [
+                'required',
+                'integer',
+                Rule::exists('departments', 'id'),
             ],
             'skills' => [
                 'nullable',
@@ -151,9 +155,9 @@ class AdminController extends Controller
         $user = User::create([
             'name' => $validated['name'],
             'username' => strtolower($validated['username']),
-            'email' => $validated['email'] ?: null,
+            'email' => ($validated['email'] ?? null) ?: null,
             'role' => $validated['role'],
-            'department' => $validated['department'] ?? null,
+            'department_id' => $validated['department_id'],
             'skills' => $validated['skills'] ?? null,
             'phone' => $validated['phone'] ?? null,
             'joined_at' => $validated['joined_at'] ?? null,
@@ -194,6 +198,7 @@ class AdminController extends Controller
     {
         return view('admin.users.edit', [
             'user' => $user,
+            'departments' => Department::query()->orderBy('name')->get(),
         ]);
     }
 
@@ -252,10 +257,11 @@ class AdminController extends Controller
                 'required',
                 Rule::in($allowedRoles),
             ],
-            'department' => [
+            'department_id' => [
+                Rule::requiredIf($user->role !== 'admin'),
                 'nullable',
-                'string',
-                'max:255',
+                'integer',
+                Rule::exists('departments', 'id'),
             ],
             'skills' => [
                 'nullable',
@@ -287,9 +293,9 @@ class AdminController extends Controller
         $user->update([
             'name' => $validated['name'],
             'username' => strtolower($validated['username']),
-            'email' => $validated['email'] ?: null,
+            'email' => ($validated['email'] ?? null) ?: null,
             'role' => $validated['role'],
-            'department' => $validated['department'] ?? null,
+            'department_id' => $validated['department_id'] ?? null,
             'skills' => $validated['skills'] ?? null,
             'phone' => $validated['phone'] ?? null,
             'joined_at' => $validated['joined_at'] ?? null,
@@ -379,6 +385,62 @@ class AdminController extends Controller
                     $temporaryPassword
                 )
             );
+    }
+
+    public function departmentsIndex(): View
+    {
+        return view('admin.departments.index', [
+            'departments' => Department::query()
+                ->withCount('users')
+                ->orderBy('name')
+                ->get(),
+        ]);
+    }
+
+    public function departmentsStore(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255', 'unique:departments,name'],
+        ]);
+
+        Department::create($validated);
+
+        return redirect()
+            ->route('admin.departments.index')
+            ->with('success', 'Departemen berhasil ditambahkan.');
+    }
+
+    public function departmentsUpdate(Request $request, Department $department): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('departments', 'name')->ignore($department->id),
+            ],
+        ]);
+
+        $department->update($validated);
+
+        return redirect()
+            ->route('admin.departments.index')
+            ->with('success', 'Departemen berhasil diperbarui.');
+    }
+
+    public function departmentsDestroy(Department $department): RedirectResponse
+    {
+        if ($department->users()->exists()) {
+            return redirect()
+                ->route('admin.departments.index')
+                ->with('error', 'Departemen tidak dapat dihapus karena masih digunakan oleh akun pengguna.');
+        }
+
+        $department->delete();
+
+        return redirect()
+            ->route('admin.departments.index')
+            ->with('success', 'Departemen berhasil dihapus.');
     }
 
     /**

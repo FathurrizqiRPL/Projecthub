@@ -70,7 +70,7 @@
             {{-- Navigation --}}
             <nav class="flex-1 px-4 py-6 space-y-2">
 
-                {{-- Dasbor --}}
+                {{-- Dashboard --}}
                 <a
                     href="{{ route('admin.dashboard') }}"
                     class="flex items-center gap-3 rounded-xl
@@ -94,7 +94,7 @@
                         />
                     </svg>
 
-                    Dasbor
+                    Dashboard
                 </a>
 
 
@@ -122,6 +122,22 @@
                     </svg>
 
                     Kelola Pengguna
+                </a>
+
+                <a
+                    href="{{ route('admin.departments.index') }}"
+                    class="flex items-center gap-3 rounded-xl
+                        px-4 py-3 text-sm transition
+                        {{ request()->routeIs('admin.departments.*')
+                            ? 'bg-red-50 font-semibold text-red-600'
+                            : 'font-medium text-slate-600 hover:bg-red-50 hover:text-red-600'
+                        }}"
+                >
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 21h18M5 21V7l8-4v18m6 0V11l-6-4M9 9v.01M9 12v.01M9 15v.01M9 18v.01M15 14v.01M15 17v.01"/>
+                    </svg>
+
+                    Kelola Departemen
                 </a>
 
             </nav>

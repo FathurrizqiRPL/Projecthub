@@ -1,4 +1,6 @@
 <?php
+
+use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use App\Http\Middleware\RoleMiddleware;
 use Illuminate\Foundation\Application;
@@ -14,9 +16,10 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
-        'role' => RoleMiddleware::class,
-        'password.changed' => EnsurePasswordIsChanged::class,
-    ]);
+            'role' => RoleMiddleware::class,
+            'account.active' => EnsureAccountIsActive::class,
+            'password.changed' => EnsurePasswordIsChanged::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

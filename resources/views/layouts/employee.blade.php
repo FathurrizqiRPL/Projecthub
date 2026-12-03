@@ -216,5 +216,6 @@
 
     </div>
 
+    <x-user-profile-modal />
 </body>
 </html>

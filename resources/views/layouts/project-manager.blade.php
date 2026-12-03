@@ -71,7 +71,7 @@
             {{-- Navigation --}}
             <nav class="flex-1 space-y-2 px-4 py-6">
 
-                {{-- Dasbor --}}
+                {{-- Dashboard --}}
                 <a
                     href="{{ route('project-manager.dashboard') }}"
                     class="flex items-center gap-3 rounded-xl
@@ -95,7 +95,7 @@
                         />
                     </svg>
 
-                    Dasbor
+                    Dashboard
                 </a>
 
 
@@ -262,5 +262,6 @@
 
     </div>
 
+    <x-user-profile-modal />
 </body>
 </html>

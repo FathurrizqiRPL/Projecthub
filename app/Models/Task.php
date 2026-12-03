@@ -17,6 +17,7 @@ class Task extends Model
         'created_by',
         'title',
         'description',
+        'visible_to_all_employees',
         'deadline',
         'status',
         'review_cycle',
@@ -28,6 +29,7 @@ class Task extends Model
     {
         return [
             'deadline' => 'date',
+            'visible_to_all_employees' => 'boolean',
             'review_cycle' => 'integer',
             'cancelled_at' => 'datetime',
         ];
@@ -57,6 +59,11 @@ class Task extends Model
     public function subtasks(): HasMany
     {
         return $this->hasMany(Subtask::class);
+    }
+
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(TaskAttachment::class);
     }
 
     public function revisionItems(): HasMany

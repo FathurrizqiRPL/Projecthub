@@ -54,6 +54,7 @@
                     ? $project->start_date?->format('Y-m-d')
                     : ''
             ) }}"
+            @if (! isset($project)) min="{{ today()->format('Y-m-d') }}" @endif
             class="mt-2 w-full rounded-xl border-slate-300
                    focus:border-red-500 focus:ring-red-500"
         >
@@ -103,18 +104,24 @@
                focus:border-red-500 focus:ring-red-500"
     >
         @php
-            $projectStatusOptions = isset($project) && $project->status === 'completed'
-                ? ['completed' => 'Selesai']
-                : (isset($project) && $project->current_stage_id !== null
-                    ? [
-                        'active' => 'Aktif',
-                        'cancelled' => 'Dibatalkan',
-                    ]
-                    : [
+            $projectStatusOptions = match (true) {
+                ! isset($project) => [
+                    'draft' => 'Draf',
+                    'active' => 'Aktif',
+                ],
+                $project->status === 'completed' => [
+                    'completed' => 'Selesai',
+                ],
+                $project->current_stage_id !== null => [
+                    'active' => 'Aktif',
+                    'cancelled' => 'Dibatalkan',
+                ],
+                default => [
                     'draft' => 'Draf',
                     'active' => 'Aktif',
                     'cancelled' => 'Dibatalkan',
-                    ]);
+                ],
+            };
         @endphp
 
         @foreach ($projectStatusOptions as $value => $label)
@@ -146,20 +153,7 @@
 
     {{-- Alur Kerja --}}
     <div
-        x-data="{
-            type: '{{ old('workflow_type', 'default') }}',
-            stages: @js(
-                old(
-                    'stages',
-                    [
-                        'Perencanaan',
-                        'Pengembangan',
-                        'Pengujian',
-                        'Penerapan'
-                    ]
-                )
-            )
-        }"
+        data-project-workflow
         class="rounded-2xl border border-slate-200
                bg-slate-50 p-5"
     >
@@ -185,7 +179,7 @@
                         type="radio"
                         name="workflow_type"
                         value="default"
-                        x-model="type"
+                        @checked(old('workflow_type', 'default') === 'default')
                         class="mt-1 text-red-600
                                focus:ring-red-500"
                     >
@@ -212,7 +206,7 @@
                         type="radio"
                         name="workflow_type"
                         value="custom"
-                        x-model="type"
+                        @checked(old('workflow_type') === 'custom')
                         class="mt-1 text-red-600
                                focus:ring-red-500"
                     >
@@ -232,31 +226,38 @@
         </div>
 
         <div
-            x-show="type === 'custom'"
-            x-cloak
+            data-custom-stages
+            @if (old('workflow_type', 'default') !== 'custom') hidden @endif
             class="mt-5"
         >
 
-            <div class="space-y-3">
+            @php
+                $workflowStages = old('stages', [
+                    'Perencanaan',
+                    'Pengembangan',
+                    'Pengujian',
+                    'Penerapan',
+                ]);
+                $workflowStages = is_array($workflowStages) ? $workflowStages : [];
+            @endphp
 
-                <template
-                    x-for="(stage, index) in stages"
-                    :key="index"
-                >
-                    <div class="flex items-center gap-3">
+            <div data-workflow-stages class="space-y-3">
+                @foreach ($workflowStages as $index => $stage)
+                    <div data-stage-row class="flex items-center gap-3">
 
                         <div
                             class="flex h-10 w-10 shrink-0
                                    items-center justify-center
                                    rounded-xl bg-white text-sm
                                    font-semibold text-slate-500"
-                            x-text="index + 1"
-                        ></div>
+                            data-stage-number
+                        >{{ $index + 1 }}</div>
 
                         <input
                             type="text"
-                            x-model="stages[index]"
-                            :name="`stages[${index}]`"
+                            name="stages[{{ $index }}]"
+                            value="{{ $stage }}"
+                            @disabled(old('workflow_type', 'default') !== 'custom')
                             placeholder="Nama tahap"
                             class="w-full rounded-xl border-slate-300
                                    focus:border-red-500
@@ -265,8 +266,8 @@
 
                         <button
                             type="button"
-                            x-on:click="stages.splice(index, 1)"
-                            x-show="stages.length > 1"
+                            data-remove-stage
+                            @if (count($workflowStages) <= 1) hidden @endif
                             class="rounded-xl border
                                    border-red-200 px-3 py-2
                                    text-sm font-semibold
@@ -276,13 +277,13 @@
                         </button>
 
                     </div>
-                </template>
-
+                @endforeach
             </div>
 
             <button
                 type="button"
-                x-on:click="stages.push('')"
+                data-add-stage
+                @disabled(old('workflow_type', 'default') !== 'custom')
                 class="mt-4 rounded-xl border
                        border-slate-200 bg-white
                        px-4 py-2 text-sm font-semibold

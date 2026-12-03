@@ -70,6 +70,26 @@ Route::middleware([
             [AdminController::class, 'dashboard']
         )->name('dashboard');
 
+        Route::get(
+            'departments',
+            [AdminController::class, 'departmentsIndex']
+        )->name('departments.index');
+
+        Route::post(
+            'departments',
+            [AdminController::class, 'departmentsStore']
+        )->name('departments.store');
+
+        Route::patch(
+            'departments/{department}',
+            [AdminController::class, 'departmentsUpdate']
+        )->name('departments.update');
+
+        Route::delete(
+            'departments/{department}',
+            [AdminController::class, 'departmentsDestroy']
+        )->name('departments.destroy');
+
         /*
         User Management
         */
@@ -235,9 +255,14 @@ Route::middleware([
         )->name('projects.tasks.update');
 
         Route::get(
+            'projects/{project}/tasks/{task}/attachments/{attachment}',
+            [PMController::class, 'downloadTaskAttachment']
+        )->name('projects.tasks.attachments.download');
+
+        Route::get(
             'projects/{project}/tasks/{task}/subtasks/{subtask}/attachments/{attachment}',
             [PMController::class, 'downloadSubtaskAttachment']
-        )->name('projects.tasks.attachments.download');
+        )->name('projects.tasks.subtasks.attachments.download');
 
         Route::get(
             'projects/{project}/tasks/{task}/revisions/{revisionItem}/attachments/{attachment}',
@@ -293,6 +318,11 @@ Route::middleware([
             [KaryawanController::class, 'tasksShow']
         )->name('tasks.show');
 
+        Route::get(
+            'tasks/{task}/attachments/{attachment}',
+            [KaryawanController::class, 'downloadTaskAttachment']
+        )->name('tasks.attachments.download');
+
         Route::post(
             'tasks/{task}/start',
             [KaryawanController::class, 'startTask']
@@ -312,6 +342,11 @@ Route::middleware([
             'tasks/{task}/subtasks/{subtask}',
             [KaryawanController::class, 'updateSubtask']
         )->name('tasks.subtasks.update');
+
+        Route::delete(
+            'tasks/{task}/subtasks/{subtask}',
+            [KaryawanController::class, 'destroySubtask']
+        )->name('tasks.subtasks.destroy');
 
         Route::put(
             'tasks/{task}/subtasks/{subtask}/attachments/{attachment}',

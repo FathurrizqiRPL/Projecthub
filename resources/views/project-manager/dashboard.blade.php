@@ -1,7 +1,7 @@
 @extends('layouts.project-manager')
 
-@section('title', 'Dasbor Manajer proyek')
-@section('header', 'Dasbor')
+@section('title', 'Dashboard Manajer proyek')
+@section('header', 'Dashboard')
 
 @section('content')
 

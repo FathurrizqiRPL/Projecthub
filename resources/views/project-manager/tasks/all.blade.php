@@ -188,6 +188,12 @@
                                         @endif
                                     </div>
 
+                                    <a
+                                        href="{{ route('project-manager.projects.tasks.show', ['project' => $project, 'task' => $task]) }}"
+                                        class="shrink-0 rounded-xl bg-red-600 px-4 py-2.5 text-center text-xs font-semibold text-white transition hover:bg-red-700"
+                                    >
+                                        Detail tugas
+                                    </a>
                                 </div>
                             </article>
                         @endforeach

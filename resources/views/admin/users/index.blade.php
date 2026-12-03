@@ -43,7 +43,7 @@
                    focus:outline-none focus:ring-2
                    focus:ring-red-500 focus:ring-offset-2"
         >
-            + Tambah User
+            + Tambah Pengguna
         </a>
     </div>
 
@@ -82,6 +82,7 @@
                         <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">Pengguna</th>
                         <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">Nama pengguna</th>
                         <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">Role</th>
+                        <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">Departemen</th>
                         <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">Status</th>
                         <th class="px-6 py-4 text-right text-xs font-semibold uppercase tracking-wider text-slate-400">Aksi</th>
                     </tr>
@@ -107,6 +108,7 @@
                                     {{ $user->role === 'admin' ? 'Administrator' : ($user->role === 'project_manager' ? 'Manajer proyek' : 'Karyawan') }}
                                 </span>
                             </td>
+                            <td class="px-6 py-4 text-sm text-slate-600">{{ $user->department?->name ?: '-' }}</td>
                             <td class="px-6 py-4">
                                 <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold {{ $user->status === 'active' ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500' }}">
                                     {{ $user->status === 'active' ? 'Aktif' : 'Nonaktif' }}
@@ -120,7 +122,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="px-6 py-12 text-center">
+                            <td colspan="6" class="px-6 py-12 text-center">
                                 <p class="text-sm font-medium text-slate-500">Pengguna tidak ditemukan.</p>
                                 <p class="mt-1 text-xs text-slate-400">Coba edit kata pencarian atau saring.</p>
                             </td>

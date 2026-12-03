@@ -6,7 +6,9 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -18,7 +20,7 @@ use Illuminate\Notifications\Notifiable;
     'role',
     'status',
     'profile_photo',
-    'department',
+    'department_id',
     'skills',
     'phone',
     'joined_at',
@@ -48,5 +50,15 @@ class User extends Authenticatable
             Project::class,
             'project_members'
         )->withTimestamps();
+    }
+
+    public function department(): BelongsTo
+    {
+        return $this->belongsTo(Department::class);
+    }
+
+    public function taskAttachments(): HasMany
+    {
+        return $this->hasMany(TaskAttachment::class, 'uploaded_by');
     }
 }

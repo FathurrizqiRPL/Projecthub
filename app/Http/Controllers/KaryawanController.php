@@ -7,6 +7,7 @@ use App\Models\RevisionItem;
 use App\Models\Subtask;
 use App\Models\SubtaskAttachment;
 use App\Models\Task;
+use App\Models\TaskAttachment;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -121,6 +122,7 @@ class KaryawanController extends Controller
             'in_progress' => $tasks->where('status', 'in_progress')->count(),
             'revision' => $tasks->where('status', 'revision')->count(),
             'completed' => $tasks->where('status', 'completed')->count(),
+            'cancelled' => $tasks->where('status', 'cancelled')->count(),
         ];
 
         $newTasks = $openTasks
@@ -147,6 +149,7 @@ class KaryawanController extends Controller
             'completionException',
             'creator',
             'assignees',
+            'attachments',
             'subtasks' => fn ($query) => $query
                 ->with([
                     'creator',
@@ -264,11 +267,18 @@ class KaryawanController extends Controller
             'Item revisi ini sudah diselesaikan.'
         );
 
-        $validated = $request->validate([
-            'completion_note' => ['required', 'string', 'max:5000'],
-            'attachments' => ['required', 'array', 'min:1', 'max:5'],
-            'attachments.*' => ['file', 'max:10240', 'mimes:jpg,jpeg,png,webp,pdf,doc,docx,xls,xlsx,ppt,pptx,txt,csv,zip'],
-        ]);
+        $legacyResolution = $request->input('status') === 'resolved';
+
+        $validated = $legacyResolution
+            ? $request->validate([
+                'status' => ['required', 'in:resolved'],
+                'completion_note' => ['nullable', 'string', 'max:5000'],
+            ])
+            : $request->validate([
+                'completion_note' => ['required', 'string', 'max:5000'],
+                'attachments' => ['required', 'array', 'min:1', 'max:5'],
+                'attachments.*' => ['file', 'max:10240', 'mimes:jpg,jpeg,png,webp,pdf,doc,docx,xls,xlsx,ppt,pptx,txt,csv,zip'],
+            ]);
 
         DB::transaction(function () use ($task, $revisionItem, $validated, $request): void {
             $task = Task::query()
@@ -292,7 +302,7 @@ class KaryawanController extends Controller
 
             $revisionItem->update([
                 'status' => 'resolved',
-                'completion_note' => $validated['completion_note'],
+                'completion_note' => $validated['completion_note'] ?? null,
                 'resolved_by' => Auth::id(),
                 'resolved_at' => now(),
             ]);
@@ -382,6 +392,20 @@ class KaryawanController extends Controller
 
         $validated = $request->validate([
             'attachment' => [
+                'nullable',
+                'required_without:attachments',
+                'file',
+                'max:10240',
+                'mimes:jpg,jpeg,png,webp,pdf,doc,docx,xls,xlsx,ppt,pptx,txt,csv,zip',
+            ],
+            'attachments' => [
+                'nullable',
+                'required_without:attachment',
+                'array',
+                'min:1',
+                'max:5',
+            ],
+            'attachments.*' => [
                 'required',
                 'file',
                 'max:10240',
@@ -389,16 +413,23 @@ class KaryawanController extends Controller
             ],
         ]);
 
-        $file = $validated['attachment'];
-        $path = $file->store('subtask-attachments', 'local');
+        $files = $validated['attachments'] ?? [$validated['attachment']];
 
-        $subtask->attachments()->create([
-            'uploaded_by' => Auth::id(),
-            'original_name' => $file->getClientOriginalName(),
-            'file_path' => $path,
-            'mime_type' => $file->getMimeType(),
-            'file_size' => $file->getSize(),
-        ]);
+        foreach ($files as $file) {
+            $path = $file->store('subtask-attachments', 'local');
+
+            if ($path === false) {
+                throw new RuntimeException('Lampiran subtugas gagal disimpan.');
+            }
+
+            $subtask->attachments()->create([
+                'uploaded_by' => Auth::id(),
+                'original_name' => $file->getClientOriginalName(),
+                'file_path' => $path,
+                'mime_type' => $file->getMimeType(),
+                'file_size' => $file->getSize(),
+            ]);
+        }
 
         return redirect()
             ->route('employee.tasks.show', ['task' => $task])
@@ -422,6 +453,25 @@ class KaryawanController extends Controller
             $attachment->original_name,
             ['X-Content-Type-Options' => 'nosniff'],
             'inline'
+        );
+    }
+
+    public function downloadTaskAttachment(
+        Task $task,
+        TaskAttachment $attachment
+    ): StreamedResponse {
+        $this->authorizeTaskView($task);
+        abort_unless($attachment->task_id === $task->id, 404);
+
+        /** @var FilesystemAdapter $localDisk */
+        $localDisk = Storage::disk('local');
+        abort_unless($localDisk->exists($attachment->file_path), 404);
+
+        return $localDisk->response(
+            $attachment->file_path,
+            $attachment->original_name,
+            ['X-Content-Type-Options' => 'nosniff'],
+            'attachment'
         );
     }
 
@@ -649,6 +699,37 @@ class KaryawanController extends Controller
         return redirect()
             ->route('employee.tasks.show', ['task' => $task])
             ->with('success', $successMessage);
+    }
+
+    public function destroySubtask(Task $task, Subtask $subtask): RedirectResponse
+    {
+        $this->authorizeTaskAndSubtask($task, $subtask);
+        $this->ensureTaskCanBeEdited($task);
+
+        DB::transaction(function () use ($task, $subtask): void {
+            $lockedTask = Task::query()
+                ->lockForUpdate()
+                ->findOrFail($task->id);
+            $lockedSubtask = Subtask::query()
+                ->lockForUpdate()
+                ->findOrFail($subtask->id);
+
+            $this->authorizeTaskAndSubtask($lockedTask, $lockedSubtask);
+            $this->ensureTaskCanBeEdited($lockedTask);
+
+            foreach ($lockedSubtask->attachments as $attachment) {
+                $path = $attachment->file_path;
+                if (Storage::disk('local')->exists($path)) {
+                    Storage::disk('local')->delete($path);
+                }
+            }
+
+            $lockedSubtask->delete();
+        });
+
+        return redirect()
+            ->route('employee.tasks.show', ['task' => $task])
+            ->with('success', 'Subtask berhasil dihapus.');
     }
 
     private function authorizeTaskAndSubtask(

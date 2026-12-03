@@ -30,7 +30,7 @@ class Project extends Model
 
     public function isOverdue(): bool
     {
-        return $this->status !== 'completed'
+        return ! in_array($this->status, ['completed', 'cancelled'], true)
             && $this->deadline !== null
             && $this->deadline->isBefore(today());
     }

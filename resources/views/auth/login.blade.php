@@ -13,7 +13,13 @@
         <p class="mt-2 text-sm leading-6 text-slate-500">
             Gunakan Nama pengguna dan Kata sandi akun Anda untuk masuk.
         </p>
+    </div>
+
+    @if (session('status'))
+        <div role="alert" class="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            {{ session('status') }}
         </div>
+    @endif
 
     <form method="POST" action="{{ route('login.store') }}" class="space-y-5">
         @csrf
@@ -47,18 +53,6 @@
             />
             <x-input-error :messages="$errors->get('password')" class="mt-2" />
         </div>
-
-        <label for="remember" class="inline-flex cursor-pointer items-center gap-2.5">
-            <input
-                id="remember"
-                name="remember"
-                type="checkbox"
-                value="1"
-                @checked(old('remember'))
-                class="h-4 w-4 rounded border-slate-300 bg-[#fffdfa] text-red-600 shadow-sm focus:ring-2 focus:ring-red-500 focus:ring-offset-2 checked:border-red-600 checked:bg-red-600"
-            >
-            <span class="text-sm text-slate-600">Ingat saya</span>
-        </label>
 
         <button
             type="submit"

@@ -64,9 +64,24 @@
                 </div>
 
                 <div>
-                    <x-input-label for="department" value="Departemen" />
-                    <x-text-input id="department" name="department" type="text" class="mt-2 block w-full" :value="old('department', $user->department)" />
-                    <x-input-error :messages="$errors->get('department')" class="mt-2" />
+                    <x-input-label for="department_id" value="Departemen" />
+                    <select
+                        id="department_id"
+                        name="department_id"
+                        @if ($user->role !== 'admin') required @endif
+                        class="mt-2 block w-full rounded-md border-slate-300 bg-white text-slate-900 shadow-sm focus:border-red-500 focus:ring-red-500"
+                    >
+                        <option value="">Pilih departemen</option>
+                        @foreach ($departments as $department)
+                            <option
+                                value="{{ $department->id }}"
+                                @selected((string) old('department_id', $user->department_id) === (string) $department->id)
+                            >
+                                {{ $department->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                    <x-input-error :messages="$errors->get('department_id')" class="mt-2" />
                 </div>
 
                 <div>

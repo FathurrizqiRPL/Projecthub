@@ -105,6 +105,23 @@
             </div>
         @endif
 
+        @if ($task->attachments->isNotEmpty())
+            <div class="mt-6">
+                <p class="text-xs font-semibold tracking-wide uppercase text-slate-400">Lampiran tugas</p>
+                <ul class="mt-3 space-y-2">
+                    @foreach ($task->attachments as $attachment)
+                        <li>
+                            <a href="{{ route('employee.tasks.attachments.download', ['task' => $task, 'attachment' => $attachment]) }}"
+                                class="inline-flex max-w-full items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-red-700 transition hover:border-red-300 hover:bg-red-50">
+                                <span class="truncate">{{ $attachment->original_name }}</span>
+                                <span class="shrink-0 text-xs text-slate-400">Unduh</span>
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
         <div class="pt-6 border-t mt-7 border-slate-100">
             <p class="text-xs font-semibold tracking-wide uppercase text-slate-400">
                 Anggota tugas
@@ -243,6 +260,9 @@
                                 <article x-data="{ showDetail: @js($errors->any() && (string) old('revision_item_id') === (string) $revisionItem->id) }" class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                                     <div class="flex flex-wrap items-start justify-between gap-3">
                                         <div>
+                                            @if ($revisionItem->title)
+                                                <p class="text-sm font-semibold leading-6 text-slate-800">{{ $revisionItem->title }}</p>
+                                            @endif
                                             <p class="text-sm leading-6 whitespace-pre-line text-slate-700">
                                                 {{ $revisionItem->note }}
                                             </p>
@@ -284,7 +304,7 @@
                                     <div x-cloak x-show="showDetail" x-transition.opacity style="display:none" class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-4" @click.self="showDetail = false" @keydown.escape.window="showDetail = false">
                                         <section role="dialog" aria-modal="true" class="my-auto max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
                                             <div class="flex items-start justify-between gap-4"><div><h5 class="text-lg font-bold text-slate-900">Detail item revisi</h5><p class="mt-1 text-sm text-slate-500">Putaran {{ $cycle }}</p></div><button type="button" @click="showDetail = false" aria-label="Tutup detail" class="rounded-lg p-2 text-slate-400 hover:bg-slate-100">&times;</button></div>
-                                            <div class="mt-5 space-y-4 text-sm text-slate-600"><p class="whitespace-pre-line leading-6">{{ $revisionItem->note }}</p><p class="text-xs text-slate-400">Catatan dari {{ $revisionItem->creator?->name ?? '-' }}</p>
+                                            <div class="mt-5 space-y-4 text-sm text-slate-600">@if ($revisionItem->title)<h6 class="font-semibold text-slate-800">{{ $revisionItem->title }}</h6>@endif<p class="whitespace-pre-line leading-6">{{ $revisionItem->note }}</p><p class="text-xs text-slate-400">Catatan dari {{ $revisionItem->creator?->name ?? '-' }}</p>
                                                 @if ($revisionItem->completion_note)<div class="rounded-xl bg-slate-50 p-4"><h6 class="text-xs font-semibold uppercase text-slate-400">Keterangan penyelesaian</h6><p class="mt-2 whitespace-pre-line leading-6">{{ $revisionItem->completion_note }}</p></div>@endif
                                                 @if ($revisionItem->attachments->isNotEmpty())<div><h6 class="text-xs font-semibold uppercase text-slate-400">Bukti yang dikirim</h6><ul class="mt-2 space-y-1">@foreach ($revisionItem->attachments as $attachment)<li class="text-xs text-slate-500">{{ $attachment->original_name }}</li>@endforeach</ul></div>@endif
                                             </div>
@@ -292,7 +312,19 @@
                                                 <form action="{{ route('employee.tasks.revisions.update', ['task' => $task, 'revisionItem' => $revisionItem]) }}" method="POST" enctype="multipart/form-data" class="mt-6 space-y-4 border-t border-slate-100 pt-5">
                                                     @csrf @method('PATCH')<input type="hidden" name="revision_item_id" value="{{ $revisionItem->id }}">
                                                     <div><label for="revision-note-{{ $revisionItem->id }}" class="block text-sm font-semibold text-slate-700">Rincian revisi yang sudah diperbaiki</label><textarea id="revision-note-{{ $revisionItem->id }}" name="completion_note" rows="4" required maxlength="5000" class="mt-1.5 block w-full rounded-xl border-slate-300 text-sm focus:border-red-600 focus:ring-red-600" placeholder="Jelaskan perbaikan yang sudah dilakukan...">{{ old('completion_note') }}</textarea>@error('completion_note')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror</div>
-                                                    <div><label for="revision-files-{{ $revisionItem->id }}" class="block text-sm font-semibold text-slate-700">Bukti penyelesaian <span class="font-normal text-slate-400">(wajib, maks. 5 file)</span></label><input id="revision-files-{{ $revisionItem->id }}" type="file" name="attachments[]" required multiple accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip" class="mt-1.5 block w-full rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-600">@error('attachments')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror @error('attachments.*')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror</div>
+                                                    <div>
+                                                        <label for="revision-files-{{ $revisionItem->id }}" class="block text-sm font-semibold text-slate-700">Bukti penyelesaian <span class="font-normal text-slate-400">(wajib, maks. 5 file)</span></label>
+                                                        <div data-file-upload data-max-files="5" class="mt-1.5 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 p-4 transition">
+                                                            <div data-file-dropzone>
+                                                                <p class="mb-3 text-xs text-slate-500">Seret dan lepaskan file ke sini, atau pilih file lewat Explorer.</p>
+                                                                <input id="revision-files-{{ $revisionItem->id }}" type="file" name="attachments[]" required multiple data-file-input accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip" class="block w-full rounded-xl border border-slate-200 bg-white text-xs text-slate-600">
+                                                            </div>
+                                                            <ul data-file-list aria-live="polite" class="mt-2 space-y-1 text-xs text-slate-600"></ul>
+                                                            <p data-file-error role="alert" hidden class="mt-2 text-xs font-medium text-red-600"></p>
+                                                        </div>
+                                                        @error('attachments')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                                                        @error('attachments.*')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                                                    </div>
                                                     <div class="flex justify-end"><button type="submit" class="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">Kirim penyelesaian revisi</button></div>
                                                 </form>
                                             @endif
@@ -457,10 +489,18 @@
                                                 Simpan subtask
                                             </button>
                                         </form>
-                                    </details>
-                                @endif
+                                     </details>
+                                 @endif
 
-                                <div x-cloak x-show="showDetailModal" x-transition.opacity style="display:none" class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-4" @click.self="showDetailModal = false" @keydown.escape.window="showDetailModal = false">
+                                 @if ($canManageSubtasks)
+                                     <form action="{{ route('employee.tasks.subtasks.destroy', ['task' => $task, 'subtask' => $subtask]) }}" method="POST" onsubmit="return confirm('Yakin ingin menghapus subtugas ini?')">
+                                         @csrf
+                                         @method('DELETE')
+                                         <button type="submit" class="mt-3 text-xs font-semibold text-red-700 hover:text-red-800 underline">Hapus subtugas</button>
+                                     </form>
+                                 @endif
+
+                                 <div x-cloak x-show="showDetailModal" x-transition.opacity style="display:none" class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-4" @click.self="showDetailModal = false" @keydown.escape.window="showDetailModal = false">
                                     <section role="dialog" aria-modal="true" aria-labelledby="subtask-detail-title-{{ $subtask->id }}" class="my-auto max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
                                         <div class="flex items-start justify-between gap-4">
                                             <div><h3 id="subtask-detail-title-{{ $subtask->id }}" class="text-lg font-bold text-slate-900">{{ $subtask->title }}</h3><p class="mt-1 text-xs text-slate-500">Dibuat oleh {{ $subtask->creator?->name ?? '-' }}</p>
@@ -488,9 +528,16 @@
                                                         @method('PUT')
                                                         <div class="min-w-0 flex-1">
                                                             <label for="replacement-attachment-{{ $attachment->id }}" class="block text-xs font-semibold text-slate-600">Pilih file pengganti</label>
-                                                            <input id="replacement-attachment-{{ $attachment->id }}" type="file" name="attachment" required
-                                                                accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip"
-                                                                class="mt-1 block w-full text-xs text-slate-600 file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-slate-700 hover:file:bg-slate-200">
+                                                            <div data-file-upload data-max-files="1" class="mt-1 rounded-lg border border-dashed border-slate-200 p-3">
+                                                                <div data-file-dropzone>
+                                                                    <p class="mb-2 text-[11px] text-slate-500">Seret file ke sini atau pilih lewat Explorer.</p>
+                                                                    <input id="replacement-attachment-{{ $attachment->id }}" type="file" name="attachment" required data-file-input
+                                                                        accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip"
+                                                                        class="block w-full text-xs text-slate-600 file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-slate-700 hover:file:bg-slate-200">
+                                                                </div>
+                                                                <ul data-file-list aria-live="polite" class="mt-2 space-y-1 text-xs text-slate-600"></ul>
+                                                                <p data-file-error role="alert" hidden class="mt-2 text-xs font-medium text-red-600"></p>
+                                                            </div>
                                                             @error('attachment')
                                                                 <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
                                                             @enderror
@@ -505,6 +552,23 @@
                                             </div>
                                             @else
                                                 <p class="text-sm text-slate-400">Belum ada lampiran.</p>
+                                            @endif
+                                            @if ($canManageSubtasks && $canEditTask && $subtask->status !== 'completed')
+                                                <form action="{{ route('employee.tasks.subtasks.attachments.store', ['task' => $task, 'subtask' => $subtask]) }}" method="POST" enctype="multipart/form-data" class="rounded-xl border border-dashed border-slate-200 p-4">
+                                                    @csrf
+                                                    <label for="subtask-attachments-{{ $subtask->id }}" class="block text-xs font-semibold text-slate-700">Tambah lampiran</label>
+                                                    <div data-file-upload data-max-files="5" class="mt-2 rounded-lg border-2 border-dashed border-slate-200 bg-slate-50 p-3 transition">
+                                                        <div data-file-dropzone>
+                                                            <p class="mb-2 text-[11px] text-slate-500">Seret hingga 5 file ke sini, atau pilih lewat Explorer.</p>
+                                                            <input id="subtask-attachments-{{ $subtask->id }}" type="file" name="attachments[]" multiple required data-file-input accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip" class="block w-full text-xs text-slate-600">
+                                                        </div>
+                                                        <ul data-file-list aria-live="polite" class="mt-2 space-y-1 text-xs text-slate-600"></ul>
+                                                        <p data-file-error role="alert" hidden class="mt-2 text-xs font-medium text-red-600"></p>
+                                                    </div>
+                                                    @error('attachments')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                                                    @error('attachments.*')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                                                    <button type="submit" class="mt-3 rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-700">Unggah lampiran</button>
+                                                </form>
                                             @endif
                                         </div>
                                     </section>
@@ -540,7 +604,14 @@
                                                     <div>
                                                         <label for="completion-files-{{ $subtask->id }}" class="block text-sm font-semibold text-slate-700">Bukti penyelesaian <span class="font-normal text-slate-400">(wajib, maks. 5 file, 10 MB per file)</span></label>
                                                         <p class="mt-1 text-xs leading-5 text-slate-500">Format yang diterima: JPG, JPEG, PNG, WEBP, PDF, DOC, DOCX, XLS, XLSX, PPT, PPTX, TXT, CSV, dan ZIP.</p>
-                                                        <input id="completion-files-{{ $subtask->id }}" type="file" name="attachments[]" required multiple accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip" class="mt-1.5 block w-full rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-600 file:mr-3 file:cursor-pointer file:border-0 file:bg-slate-100 file:px-3 file:py-2.5 file:text-xs file:font-semibold file:text-slate-700 hover:file:bg-slate-200">
+                                                        <div data-file-upload data-max-files="5" class="mt-1.5 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 p-4 transition">
+                                                            <div data-file-dropzone>
+                                                                <p class="mb-3 text-xs text-slate-500">Seret dan lepaskan file ke sini, atau pilih file lewat Explorer.</p>
+                                                                <input id="completion-files-{{ $subtask->id }}" type="file" name="attachments[]" required multiple data-file-input accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip" class="block w-full rounded-xl border border-slate-200 bg-white text-xs text-slate-600">
+                                                            </div>
+                                                            <ul data-file-list aria-live="polite" class="mt-2 space-y-1 text-xs text-slate-600"></ul>
+                                                            <p data-file-error role="alert" hidden class="mt-2 text-xs font-medium text-red-600"></p>
+                                                        </div>
                                                         @error('attachments')
                                                             <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
                                                         @enderror

@@ -3,12 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\Project;
-use App\Models\ProjectCompletionException;
 use App\Models\RevisionAttachment;
 use App\Models\RevisionItem;
 use App\Models\Subtask;
 use App\Models\SubtaskAttachment;
 use App\Models\Task;
+use App\Models\TaskAttachment;
 use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
@@ -16,12 +16,14 @@ use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PMController extends Controller
@@ -218,7 +220,7 @@ class PMController extends Controller
 
             'status' => [
                 'required',
-                'in:draft,active,cancelled',
+                'in:draft,active',
             ],
 
             'workflow_type' => [
@@ -297,6 +299,12 @@ class PMController extends Controller
             ->orderBy('project_stage_id')
             ->orderBy('title')
             ->get();
+        $waitingReviewTasks = $incompleteTasks
+            ->where('status', 'waiting_review')
+            ->values();
+        $tasksToCancel = $incompleteTasks
+            ->reject(fn (Task $task): bool => $task->status === 'waiting_review')
+            ->values();
         $projectTaskCount = $project->tasks()->count();
         $incompleteProjectTaskCount = $incompleteTasks->count();
         $currentStageTaskCount = $project->currentStage
@@ -325,6 +333,8 @@ class PMController extends Controller
                 'incompleteCurrentStageTaskCount',
                 'projectProgress',
                 'incompleteTasks',
+                'tasksToCancel',
+                'waitingReviewTasks',
                 'hasMaintenanceStage'
             )
         );
@@ -381,7 +391,37 @@ class PMController extends Controller
             ],
         ]);
 
-        $project->update($validated);
+        DB::transaction(function () use ($project, $validated): void {
+            $lockedProject = Project::query()
+                ->lockForUpdate()
+                ->findOrFail($project->id);
+
+            $this->authorizeProject($lockedProject);
+
+            $lockedAllowedStatuses = match (true) {
+                $lockedProject->status === 'completed' => ['completed'],
+                $lockedProject->current_stage_id !== null => ['active', 'cancelled'],
+                default => ['draft', 'active', 'cancelled'],
+            };
+
+            abort_unless(
+                in_array($validated['status'], $lockedAllowedStatuses, true),
+                422,
+                'Status project tidak valid untuk kondisi saat ini.'
+            );
+
+            $lockedProject->update($validated);
+
+            if ($validated['status'] === 'cancelled') {
+                $lockedProject->tasks()
+                    ->whereNotIn('status', ['completed', 'cancelled'])
+                    ->update([
+                        'status' => 'cancelled',
+                        'cancelled_by' => Auth::id(),
+                        'cancelled_at' => now(),
+                    ]);
+            }
+        });
 
         return redirect()
             ->route(
@@ -422,9 +462,13 @@ class PMController extends Controller
     {
         $this->authorizeProject($project);
 
+        $project->load('members');
+
         $employees = User::query()
             ->where('role', 'employee')
             ->where('status', 'active')
+            ->where('department_id', Auth::user()->department_id)
+            ->with('department')
             ->orderBy('name')
             ->get();
 
@@ -434,12 +478,33 @@ class PMController extends Controller
             ->map(fn ($id) => (int) $id)
             ->all();
 
+        $activeTasks = $project->tasks()
+            ->whereNotIn('status', ['completed', 'cancelled'])
+            ->with('assignees:id,name')
+            ->orderBy('title')
+            ->get()
+            ->map(fn (Task $task): array => [
+                'id' => (int) $task->id,
+                'title' => $task->title,
+                'assigneeIds' => $task->assignees
+                    ->pluck('id')
+                    ->map(fn ($id): int => (int) $id)
+                    ->values()
+                    ->all(),
+                'assigneeNames' => $task->assignees
+                    ->pluck('name')
+                    ->values()
+                    ->all(),
+            ])
+            ->values();
+
         return view(
             'project-manager.projects.members',
             compact(
                 'project',
                 'employees',
-                'selectedMembers'
+                'selectedMembers',
+                'activeTasks'
             )
         );
     }
@@ -465,13 +530,101 @@ class PMController extends Controller
                         fn ($query) => $query
                             ->where('role', 'employee')
                             ->where('status', 'active')
+                            ->where('department_id', Auth::user()->department_id)
+                    ),
+            ],
+
+            'cancel_tasks' => [
+                'nullable',
+                'array',
+            ],
+
+            'cancel_tasks.*' => [
+                'integer',
+                'distinct',
+                Rule::exists('tasks', 'id')
+                    ->where(
+                        fn ($query) => $query
+                            ->where('project_id', $project->id)
                     ),
             ],
         ]);
 
-        $project->members()->sync(
-            $validated['members'] ?? []
-        );
+        DB::transaction(function () use ($project, $validated): void {
+            $lockedProject = Project::query()
+                ->lockForUpdate()
+                ->findOrFail($project->id);
+
+            $this->authorizeProject($lockedProject);
+
+            $newMemberIds = collect($validated['members'] ?? [])
+                ->map(fn ($id): int => (int) $id)
+                ->unique()
+                ->values();
+            $cancelTaskIds = collect($validated['cancel_tasks'] ?? [])
+                ->map(fn ($id): int => (int) $id)
+                ->unique()
+                ->values();
+            $currentMemberIds = $lockedProject->members()
+                ->pluck('users.id')
+                ->map(fn ($id): int => (int) $id);
+            $removedMemberIds = $currentMemberIds->diff($newMemberIds)->values();
+
+            if ($removedMemberIds->isNotEmpty()) {
+                $affectedTasks = $lockedProject->tasks()
+                    ->whereNotIn('status', ['completed', 'cancelled'])
+                    ->whereHas(
+                        'assignees',
+                        fn ($query) => $query->whereIn('users.id', $removedMemberIds->all())
+                    )
+                    ->with('assignees:id')
+                    ->lockForUpdate()
+                    ->get();
+
+                $tasksToCancel = [];
+                $tasksToReassign = [];
+
+                foreach ($affectedTasks as $task) {
+                    $assigneeIds = $task->assignees
+                        ->pluck('id')
+                        ->map(fn ($id): int => (int) $id);
+                    $remainingAssigneeIds = $assigneeIds
+                        ->diff($removedMemberIds)
+                        ->values();
+
+                    if ($remainingAssigneeIds->isEmpty()) {
+                        if (! $cancelTaskIds->contains((int) $task->id)) {
+                            throw ValidationException::withMessages([
+                                'cancel_tasks' => 'Konfirmasikan pembatalan untuk task aktif yang kehilangan semua assignee.',
+                            ]);
+                        }
+
+                        $tasksToCancel[] = $task;
+
+                        continue;
+                    }
+
+                    $tasksToReassign[] = [
+                        'task' => $task,
+                        'assigneeIds' => $remainingAssigneeIds->all(),
+                    ];
+                }
+
+                foreach ($tasksToCancel as $taskToCancel) {
+                    $taskToCancel->update([
+                        'status' => 'cancelled',
+                        'cancelled_by' => Auth::id(),
+                        'cancelled_at' => now(),
+                    ]);
+                }
+
+                foreach ($tasksToReassign as $reassignment) {
+                    $reassignment['task']->assignees()->sync($reassignment['assigneeIds']);
+                }
+            }
+
+            $lockedProject->members()->sync($newMemberIds->all());
+        });
 
         return redirect()
             ->route(
@@ -630,6 +783,12 @@ class PMController extends Controller
                 ->whereNotIn('status', ['completed', 'cancelled'])
                 ->sortBy('project_stage_id')
                 ->values();
+            $waitingReviewTasks = $incompleteTasks
+                ->where('status', 'waiting_review')
+                ->values();
+            $tasksToCancel = $incompleteTasks
+                ->reject(fn (Task $task): bool => $task->status === 'waiting_review')
+                ->values();
 
             if ($incompleteTasks->isNotEmpty()) {
                 $submittedIncompleteTaskIds = collect($request->input('incomplete_task_ids', []))
@@ -648,29 +807,17 @@ class PMController extends Controller
                     'Daftar task berubah sejak modal dibuka. Muat ulang halaman lalu tinjau kembali.'
                 );
 
-                $request->merge([
-                    'completion_reason' => trim((string) $request->input('completion_reason')),
-                ]);
-
-                $validated = $request->validate([
+                $request->validate([
                     'confirm_incomplete_tasks' => ['required', 'accepted'],
-                    'completion_reason' => ['required', 'string', 'max:1000'],
                 ], [
                     'confirm_incomplete_tasks.required' => 'Konfirmasikan pengecualian sebelum menutup project.',
-                    'completion_reason.required' => 'Alasan pengecualian wajib diisi.',
                 ]);
 
-                $reason = $validated['completion_reason'];
-
-                foreach ($incompleteTasks as $task) {
-                    ProjectCompletionException::query()->create([
-                        'project_id' => $project->id,
-                        'task_id' => $task->id,
-                        'waived_by' => Auth::id(),
-                        'stage_name' => $task->stage?->name ?? 'Stage tidak tersedia',
-                        'task_title' => $task->title,
-                        'task_status' => $task->status,
-                        'reason' => $reason,
+                foreach ($tasksToCancel as $task) {
+                    $task->update([
+                        'status' => 'cancelled',
+                        'cancelled_by' => Auth::id(),
+                        'cancelled_at' => now(),
                     ]);
                 }
             }
@@ -682,9 +829,17 @@ class PMController extends Controller
                 'status' => 'completed',
             ]);
 
-            return $incompleteTasks->isEmpty()
-                ? 'Semua task selesai. Project berhasil diselesaikan.'
-                : 'Project diselesaikan. Task yang dikecualikan tercatat pada detail project.';
+            $successMessage = 'Project berhasil diselesaikan.';
+
+            if ($tasksToCancel->isNotEmpty()) {
+                $successMessage .= ' '.$tasksToCancel->count().' tugas yang belum selesai dibatalkan.';
+            }
+
+            if ($waitingReviewTasks->isNotEmpty()) {
+                $successMessage .= ' '.$waitingReviewTasks->count().' tugas yang menunggu peninjauan tetap berstatus menunggu peninjauan.';
+            }
+
+            return $successMessage;
         });
 
         return back()->with('success', $successMessage);
@@ -984,7 +1139,9 @@ class PMController extends Controller
 
         $project->load([
             'stages',
-            'members',
+            'members' => fn ($query) => $query
+                ->where('users.department_id', Auth::user()->department_id)
+                ->with('department'),
             'currentStage',
         ]);
 
@@ -1046,6 +1203,12 @@ class PMController extends Controller
                                 'project_id',
                                 $project->id
                             )
+                            ->whereIn(
+                                'user_id',
+                                User::query()
+                                    ->select('id')
+                                    ->where('department_id', Auth::user()->department_id)
+                            )
                     ),
             ],
             'deadline' => [
@@ -1060,6 +1223,8 @@ class PMController extends Controller
                     $project->deadline->format('Y-m-d')
                 : null,
             ],
+            'attachments' => ['nullable', 'array', 'max:5'],
+            'attachments.*' => ['required', 'file', 'max:10240'],
         ]);
 
         $workflowStarted = DB::transaction(function () use (
@@ -1101,6 +1266,8 @@ class PMController extends Controller
             $task->assignees()->sync(
                 $validated['assignees']
             );
+
+            $this->storeTaskAttachments($task, $validated['attachments'] ?? []);
 
             $firstStage = $lockedProject->stages()
                 ->orderBy('position')
@@ -1148,6 +1315,7 @@ class PMController extends Controller
             'canceller',
             'assignees',
             'completionException',
+            'attachments',
             'subtasks' => fn ($query) => $query
                 ->with([
                     'creator',
@@ -1196,7 +1364,12 @@ class PMController extends Controller
         $this->ensureProjectCanBeModified($project);
         $this->ensureTaskCanBeEdited($task);
 
-        $project->load(['stages', 'members']);
+        $project->load([
+            'stages',
+            'members' => fn ($query) => $query
+                ->where('users.department_id', Auth::user()->department_id)
+                ->with('department'),
+        ]);
         $task->load(['assignees', 'stage']);
         $stages = $project->stages
             ->filter(fn ($stage): bool => $stage->completed_at === null || $stage->is($task->stage))
@@ -1236,7 +1409,13 @@ class PMController extends Controller
                 'distinct',
                 Rule::exists('project_members', 'user_id')
                     ->where(fn ($query) => $query
-                        ->where('project_id', $project->id)),
+                        ->where('project_id', $project->id)
+                        ->whereIn(
+                            'user_id',
+                            User::query()
+                                ->select('id')
+                                ->where('department_id', Auth::user()->department_id)
+                        )),
             ],
             'deadline' => [
                 'nullable',
@@ -1248,6 +1427,8 @@ class PMController extends Controller
                     ? 'before_or_equal:'.$project->deadline->format('Y-m-d')
                     : null,
             ],
+            'attachments' => ['nullable', 'array', 'max:5'],
+            'attachments.*' => ['required', 'file', 'max:10240'],
         ]);
 
         DB::transaction(function () use ($project, $task, $validated): void {
@@ -1279,6 +1460,7 @@ class PMController extends Controller
 
             $validAssigneeCount = $lockedProject->members()
                 ->whereIn('users.id', $validated['assignees'])
+                ->where('users.department_id', Auth::user()->department_id)
                 ->count();
 
             abort_unless(
@@ -1295,6 +1477,8 @@ class PMController extends Controller
             ]);
 
             $lockedTask->assignees()->sync($validated['assignees']);
+
+            $this->storeTaskAttachments($lockedTask, $validated['attachments'] ?? []);
         });
 
         return redirect()
@@ -1322,6 +1506,27 @@ class PMController extends Controller
             $attachment->original_name,
             ['X-Content-Type-Options' => 'nosniff'],
             'inline'
+        );
+    }
+
+    public function downloadTaskAttachment(
+        Project $project,
+        Task $task,
+        TaskAttachment $attachment
+    ): StreamedResponse {
+        $this->authorizeProject($project);
+        $this->authorizeTask($project, $task);
+        abort_unless($attachment->task_id === $task->id, 404);
+
+        /** @var FilesystemAdapter $localDisk */
+        $localDisk = Storage::disk('local');
+        abort_unless($localDisk->exists($attachment->file_path), 404);
+
+        return $localDisk->response(
+            $attachment->file_path,
+            $attachment->original_name,
+            ['X-Content-Type-Options' => 'nosniff'],
+            'attachment'
         );
     }
 
@@ -1396,32 +1601,67 @@ class PMController extends Controller
         $this->authorizeProject($project);
         $this->authorizeTask($project, $task);
 
-        $validated = $request->validate([
-            'revision_notes' => ['required', 'string', 'max:5000'],
-        ]);
+        if ($request->has('revision_items')) {
+            $validated = $request->validate(
+                [
+                    'revision_items' => ['required', 'array', 'min:1', 'max:10'],
+                    'revision_items.*' => ['required', 'array'],
+                    'revision_items.*.title' => ['required', 'string', 'max:255'],
+                    'revision_items.*.note' => ['required', 'string', 'max:5000'],
+                ],
+                [
+                    'revision_items.required' => 'Masukkan minimal satu item revisi.',
+                    'revision_items.min' => 'Masukkan minimal satu item revisi.',
+                    'revision_items.max' => 'Maksimal sepuluh item revisi untuk satu putaran.',
+                    'revision_items.*.title.required' => 'Judul item revisi wajib diisi.',
+                    'revision_items.*.title.max' => 'Judul item revisi maksimal 255 karakter.',
+                    'revision_items.*.note.required' => 'Catatan revisi wajib diisi.',
+                    'revision_items.*.note.max' => 'Catatan revisi maksimal 5000 karakter.',
+                ]
+            );
 
-        $revisionNotes = array_values(array_filter(
-            array_map(
-                'trim',
-                preg_split('/\R/u', $validated['revision_notes']) ?: []
-            ),
-            fn (string $note): bool => $note !== ''
-        ));
+            $revisionItems = array_map(
+                fn (array $item): array => [
+                    'title' => trim($item['title']),
+                    'note' => trim($item['note']),
+                ],
+                $validated['revision_items']
+            );
+            $revisionItems = array_values(array_filter(
+                $revisionItems,
+                fn (array $item): bool => $item['title'] !== '' && $item['note'] !== ''
+            ));
+        } else {
+            $validated = $request->validate([
+                'revision_notes' => ['required', 'string', 'max:5000'],
+            ]);
 
-        $validatedItems = Validator::make(
-            ['revision_items' => $revisionNotes],
-            [
-                'revision_items' => ['required', 'array', 'min:1', 'max:10'],
-                'revision_items.*' => ['required', 'string', 'max:1000'],
-            ],
-            [
-                'revision_items.required' => 'Masukkan minimal satu item revisi, satu item per baris.',
-                'revision_items.max' => 'Maksimal sepuluh item revisi untuk satu putaran.',
-                'revision_items.*.max' => 'Setiap item revisi maksimal 1000 karakter.',
-            ]
-        )->validate();
+            $legacyNotes = preg_split('/\R/u', $validated['revision_notes']) ?: [];
+            $revisionItems = array_values(array_filter(
+                array_map(
+                    fn (string $note, int $index): array => [
+                        'title' => 'Item revisi '.($index + 1),
+                        'note' => trim($note),
+                    ],
+                    $legacyNotes,
+                    array_keys($legacyNotes)
+                ),
+                fn (array $item): bool => $item['note'] !== ''
+            ));
+        }
 
-        DB::transaction(function () use ($project, $task, $validatedItems): void {
+        abort_if(
+            $revisionItems === [],
+            422,
+            'Masukkan minimal satu item revisi.'
+        );
+        abort_unless(
+            count($revisionItems) <= 10,
+            422,
+            'Maksimal sepuluh item revisi untuk satu putaran.'
+        );
+
+        DB::transaction(function () use ($project, $task, $revisionItems): void {
             $lockedProject = Project::query()
                 ->lockForUpdate()
                 ->findOrFail($project->id);
@@ -1445,12 +1685,15 @@ class PMController extends Controller
 
             $task->revisionItems()->createMany(
                 array_map(
-                    fn (string $note): array => [
+                    fn (array $item): array => [
                         'cycle' => $cycle,
                         'created_by' => Auth::id(),
-                        'note' => $note,
+                        'note' => RevisionItem::encodeTitleAndNote(
+                            $item['title'],
+                            $item['note']
+                        ),
                     ],
-                    $validatedItems['revision_items']
+                    $revisionItems
                 )
             );
 
@@ -1538,6 +1781,28 @@ class PMController extends Controller
             422,
             'Task yang sudah selesai atau dibatalkan tidak dapat diedit.'
         );
+    }
+
+    /**
+     * @param  array<int, UploadedFile>  $files
+     */
+    private function storeTaskAttachments(Task $task, array $files): void
+    {
+        foreach ($files as $file) {
+            $path = $file->store('task-attachments', 'local');
+
+            if ($path === false) {
+                throw new RuntimeException('Lampiran tugas gagal disimpan.');
+            }
+
+            $task->attachments()->create([
+                'uploaded_by' => Auth::id(),
+                'original_name' => $file->getClientOriginalName(),
+                'file_path' => $path,
+                'mime_type' => $file->getMimeType(),
+                'file_size' => $file->getSize(),
+            ]);
+        }
     }
 
     private function ensureProjectCanBeModified(Project $project): void

@@ -10,7 +10,7 @@ Route::middleware('guest')->group(function (): void {
         ->name('login.store');
 });
 
-Route::middleware('auth')->group(function (): void {
+Route::middleware(['auth', 'account.active'])->group(function (): void {
     Route::get('change-password', [AuthController::class, 'showChangePassword'])
         ->name('password.change');
     Route::put('change-password', [AuthController::class, 'changePassword'])

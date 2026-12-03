@@ -28,7 +28,7 @@
                             href="{{ route('dashboard') }}"
                             class="{{ request()->routeIs('dashboard') ? 'border-b-2 border-indigo-400 text-gray-900 dark:text-gray-100' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300' }} inline-flex h-16 items-center px-1 text-sm font-medium"
                         >
-                            {{ __('Dasbor') }}
+                            {{ __('Dashboard') }}
                         </a>
                     </div>
 

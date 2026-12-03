@@ -71,6 +71,8 @@
         @endif
     </section>
 
+    <x-project-member-directory :project="$project" />
+
     @if (! $stage)
         <div class="rounded-2xl border border-dashed border-slate-200 bg-[#fffdfa] p-10 text-center">
             <p class="text-sm font-semibold text-slate-700">Proyek belum memiliki tahapan</p>
@@ -80,7 +82,7 @@
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
                 <h3 class="text-xl font-bold text-slate-900">{{ $stage->name }}</h3>
-                <p class="mt-1 text-sm text-slate-500">Tugas pada tahapan ini, termasuk tugas yang ditangani rekan tim.</p>
+                <p class="mt-1 text-sm text-slate-500">Tugas Anda dan tugas yang dibuka PM untuk dilihat karyawan lain.</p>
             </div>
             <span class="text-sm text-slate-400">{{ $tasks->count() }} tugas</span>
         </div>
@@ -93,8 +95,8 @@
                 'assigned' => true,
             ],
             [
-                'title' => 'Tugas Rekan Tim',
-                'description' => 'Tugas anggota lain di proyek ini. Anda dapat melihat detailnya dalam mode baca saja.',
+                'title' => 'Tugas yang dibuka untuk dilihat',
+                'description' => 'Task yang ditugaskan kepada karyawan lain dan diizinkan PM untuk dilihat semua karyawan.',
                 'tasks' => $teammateTasks,
                 'assigned' => false,
             ],
@@ -172,7 +174,7 @@
                                     <div class="flex flex-wrap gap-1.5">
                                         @forelse ($task->assignees as $assignee)
                                             <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
-                                                {{ $assignee->name }}
+                                                <x-user-profile-trigger :user="$assignee" :project="$project" />
                                                 @if ($assignee->is(auth()->user()))
                                                     (Anda)
                                                 @endif

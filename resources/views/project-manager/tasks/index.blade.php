@@ -183,7 +183,7 @@
                                         </div>
 
                                         <span class="text-xs font-semibold text-slate-600">
-                                            {{ $assignee->name }}
+                                            <x-user-profile-trigger :user="$assignee" :project="$project" />
                                         </span>
                                     </div>
                                 @empty

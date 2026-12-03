@@ -90,7 +90,7 @@
 
                     <div class="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-xs text-slate-500">
                         <span>{{ $project->my_tasks_count }} tugas untuk Anda</span>
-                        <span>{{ $project->tasks_count }} tugas dalam proyek</span>
+                        <span>{{ $project->visible_tasks_count }} tugas yang dapat dilihat</span>
                         @if ($project->deadline)
                             <span>Tenggat {{ $project->deadline->locale('id')->translatedFormat('d F Y') }}</span>
                         @endif

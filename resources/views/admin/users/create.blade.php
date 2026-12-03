@@ -160,23 +160,35 @@
 
                 <div>
                     <x-input-label
-                        for="department"
+                        for="department_id"
                         value="Departemen"
                     />
 
-                    <x-text-input
-                        id="department"
-                        name="department"
-                        type="text"
-                        class="mt-2 block w-full"
-                        :value="old('department')"
-                        placeholder="Contoh: IT"
-                    />
+                    <select
+                        id="department_id"
+                        name="department_id"
+                        required
+                        class="mt-2 block w-full rounded-md border-slate-300 bg-white text-slate-900 shadow-sm focus:border-red-500 focus:ring-red-500"
+                    >
+                        <option value="">Pilih departemen</option>
+                        @foreach ($departments as $department)
+                            <option value="{{ $department->id }}" @selected((string) old('department_id') === (string) $department->id)>
+                                {{ $department->name }}
+                            </option>
+                        @endforeach
+                    </select>
 
                     <x-input-error
-                        :messages="$errors->get('department')"
+                        :messages="$errors->get('department_id')"
                         class="mt-2"
                     />
+                    @if ($departments->isEmpty())
+                        <p class="mt-2 text-sm text-amber-700">
+                            Belum ada departemen.
+                            <a href="{{ route('admin.departments.index') }}" class="font-semibold underline">Tambah departemen</a>
+                            sebelum membuat akun.
+                        </p>
+                    @endif
                 </div>
 
                 <div>

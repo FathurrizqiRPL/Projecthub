@@ -1,8 +1,8 @@
 @extends('layouts.admin')
 
-@section('title', 'Dasbor admin')
+@section('title', 'Dashboard admin')
 
-@section('header', 'Dasbor')
+@section('header', 'Dashboard')
 
 @section('content')
 
@@ -22,7 +22,7 @@
 
         <p class="max-w-2xl mt-2 text-sm leading-6 text-slate-500">
             Kelola akun pengguna dan hak akses ProjectHub
-            melalui Dasbor administrator.
+            melalui Dashboard administrator.
         </p>
     </div>
 
@@ -30,13 +30,13 @@
     {{-- Statistics --}}
     <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
 
-        {{-- Total User --}}
+        {{-- Total Pengguna --}}
         <div
             class="rounded-2xl border border-slate-200
                    bg-[#fffdfa] p-5 shadow-sm"
         >
             <p class="text-sm font-medium text-slate-500">
-                Total User
+                Total Pengguna
             </p>
 
             <p class="mt-3 text-3xl font-bold text-slate-900">
@@ -87,13 +87,13 @@
         </div>
 
 
-        {{-- Aktif User --}}
+        {{-- Pengguna Aktif --}}
         <div
             class="rounded-2xl border border-slate-200
                    bg-[#fffdfa] p-5 shadow-sm"
         >
             <p class="text-sm font-medium text-slate-500">
-                User Aktif
+                Pengguna Aktif
             </p>
 
             <p class="mt-3 text-3xl font-bold text-slate-900">
@@ -111,7 +111,7 @@
     {{-- Bottom --}}
     <div class="grid gap-5 mt-8 lg:grid-cols-3">
 
-        {{-- Recent Users --}}
+        {{-- Pengguna Terbaru --}}
         <div
             class="rounded-2xl border border-slate-200
                    bg-[#fffdfa] p-6 shadow-sm
@@ -122,7 +122,7 @@
 
                 <div>
                     <h3 class="font-semibold text-slate-900">
-                        User Terbaru
+                        Pengguna Terbaru
                     </h3>
 
                     <p class="mt-1 text-sm text-slate-500">
@@ -233,7 +233,7 @@
                            text-center text-sm font-semibold
                            text-white transition hover:bg-red-700"
                 >
-                    + Tambah User
+                    + Tambah Pengguna
                 </a>
 
                 <a
@@ -244,7 +244,7 @@
                            text-sm font-semibold text-slate-700
                            transition hover:bg-slate-50"
                 >
-                    Kelola Semua User
+                    Kelola Semua Pengguna
                 </a>
 
             </div>

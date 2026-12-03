@@ -19,7 +19,7 @@ class AdminSeeder extends Seeder
                 'password' => 'Admin123!',
                 'role' => 'admin',
                 'status' => 'active',
-                'department' => null,
+                'department_id' => null,
                 'skills' => null,
                 'phone' => null,
                 'joined_at' => now()->toDateString(),

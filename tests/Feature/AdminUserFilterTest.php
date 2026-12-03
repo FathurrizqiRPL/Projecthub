@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Department;
 use App\Models\User;
 
 test('administrator can filter users using a regular get form', function () {
@@ -35,6 +36,7 @@ test('administrator can set an email when creating and editing a user', function
         'role' => 'admin',
         'must_change_password' => false,
     ]);
+    $department = Department::create(['name' => 'IT']);
 
     $this->actingAs($admin)
         ->post(route('admin.users.store'), [
@@ -42,6 +44,7 @@ test('administrator can set an email when creating and editing a user', function
             'username' => 'new.pm',
             'email' => 'new.pm@example.com',
             'role' => 'project_manager',
+            'department_id' => $department->id,
         ])
         ->assertRedirect();
 
@@ -55,6 +58,7 @@ test('administrator can set an email when creating and editing a user', function
             'username' => $createdUser->username,
             'email' => 'updated.pm@example.com',
             'role' => 'project_manager',
+            'department_id' => $department->id,
         ])
         ->assertRedirect(route('admin.users.show', $createdUser));
 

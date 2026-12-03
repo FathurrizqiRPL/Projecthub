@@ -136,57 +136,5 @@
             </div>
         </section>
 
-        @if (auth()->user()->role === 'admin')
-            <section class="rounded-2xl border border-red-100 bg-[#fffdfa] p-6 shadow-sm lg:p-8">
-                <div class="max-w-2xl space-y-6">
-                    <header>
-                        <h2 class="text-lg font-semibold text-slate-900">
-                            {{ __('Hapus Akun') }}
-                        </h2>
-                        <p class="mt-1 text-sm text-slate-500">
-                            {{ __('Setelah akun dihapus, seluruh sumber daya dan datanya akan dihapus secara permanen. Unduh terlebih dahulu data yang ingin Anda simpan.') }}
-                        </p>
-                    </header>
-
-                    <x-danger-button
-                        x-data=""
-                        x-on:click.prevent="$dispatch('open-modal', 'confirm-user-deletion')"
-                    >{{ __('Hapus Akun') }}</x-danger-button>
-
-                    <x-modal name="confirm-user-deletion" :show="$errors->has('password')" focusable>
-                        <form method="POST" action="{{ route('profile.destroy') }}" class="p-6">
-                            @csrf
-                            @method('DELETE')
-
-                            <h2 class="text-lg font-semibold text-slate-900">
-                                {{ __('Apakah Anda yakin ingin menghapus akun?') }}
-                            </h2>
-                            <p class="mt-1 text-sm text-slate-500">
-                                {{ __('Setelah akun dihapus, seluruh sumber daya dan datanya akan dihapus secara permanen. Masukkan kata sandi untuk mengonfirmasi penghapusan akun.') }}
-                            </p>
-
-                            <div class="mt-6">
-                                <x-input-label for="delete_password" value="{{ __('Kata sandi') }}" class="sr-only" />
-                                <x-text-input
-                                    id="delete_password"
-                                    name="password"
-                                    type="password"
-                                    class="mt-1 block w-full rounded-xl border-slate-300 focus:border-red-500 focus:ring-red-500 sm:w-3/4"
-                                    placeholder="{{ __('Kata sandi') }}"
-                                />
-                                <x-input-error :messages="$errors->get('password')" class="mt-2" />
-                            </div>
-
-                            <div class="mt-6 flex justify-end">
-                                <x-secondary-button type="button" x-on:click="$dispatch('close')">
-                                    {{ __('Batal') }}
-                                </x-secondary-button>
-                                <x-danger-button class="ms-3">{{ __('Hapus Akun') }}</x-danger-button>
-                            </div>
-                        </form>
-                    </x-modal>
-                </div>
-            </section>
-        @endif
     </div>
 @endsection

@@ -295,7 +295,7 @@
                     class="mt-1 text-sm font-medium
                            text-slate-800"
                 >
-                    {{ $user->department ?: '-' }}
+                    {{ $user->department?->name ?: '-' }}
                 </p>
             </div>
 

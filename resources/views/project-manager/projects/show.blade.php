@@ -150,60 +150,17 @@
     <div class="grid gap-5 lg:grid-cols-2">
 
         {{-- Anggota --}}
-        <div class="rounded-2xl border border-slate-200 bg-[#fffdfa] p-6 shadow-sm">
-            <div class="flex items-start justify-between gap-4">
-                <div>
-                    <h3 class="font-semibold text-slate-900">
-                        Anggota proyek
-                    </h3>
-                    <p class="mt-1 text-sm text-slate-500">
-                        Karyawan yang tergabung dalam Proyek ini.
-                    </p>
-                </div>
-
+        <div>
+            <x-project-member-directory :project="$project">
                 @if (!in_array($project->status, ['completed', 'cancelled']))
-                    <a href="{{ route('project-manager.projects.members.edit', $project) }}"
-                        class="px-3 py-2 text-xs font-semibold transition border rounded-lg shrink-0 border-slate-200 text-slate-600 hover:bg-slate-50">
-                        Kelola anggota
-                    </a>
+                    <x-slot:actions>
+                        <a href="{{ route('project-manager.projects.members.edit', $project) }}"
+                            class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
+                            Kelola anggota
+                        </a>
+                    </x-slot:actions>
                 @endif
-            </div>
-
-            <div class="mt-5 space-y-3">
-                @forelse ($project->members as $member)
-                    <div class="flex items-center gap-3 p-3 rounded-xl bg-slate-50">
-                        <div class="flex items-center justify-center text-xs font-bold text-red-600 rounded-full h-9 w-9 shrink-0 bg-red-50">
-                            {{ strtoupper(substr($member->name, 0, 1)) }}
-                        </div>
-
-                        <div class="flex-1 min-w-0">
-                            <p class="text-sm font-semibold truncate text-slate-700">
-                                {{ $member->name }}
-                            </p>
-                            <p class="text-xs truncate text-slate-400">
-                                {{ $member->department ?: $member->email }}
-                            </p>
-                        </div>
-
-                        <span @class([
-                            'inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold',
-                            'border-emerald-200 bg-emerald-50 text-emerald-700' => $member->status === 'active',
-                            'border-slate-200 bg-slate-100 text-slate-500' => $member->status !== 'active',
-                        ])>
-                            {{ $member->status === 'active' ? 'Aktif' : 'Nonaktif' }}
-                        </span>
-                    </div>
-                @empty
-                    <div class="p-5 text-center border border-dashed rounded-xl border-slate-200">
-                        <p class="text-sm font-semibold text-slate-600">
-                            Belum ada anggota
-                        </p>
-                        <p class="mt-1 text-xs text-slate-400">
-                            Tambahkan karyawan yang akan bekerja pada Proyek ini.
-                        </p>
-                    </div>
-                @endforelse
-            </div>
+            </x-project-member-directory>
         </div>
 
         {{-- Alur Kerja --}}
@@ -240,8 +197,10 @@
                     @foreach ($project->stages as $stage)
                         @php
                             $currentPosition = $project->currentStage?->position;
-                            $isCurrent = $project->current_stage_id === $stage->id;
-                            $isCompleted = $currentPosition && $stage->position < $currentPosition;
+                            $isCompleted = $project->status === 'completed'
+                                || ($currentPosition && $stage->position < $currentPosition);
+                            $isCurrent = $project->status !== 'completed'
+                                && $project->current_stage_id === $stage->id;
                             $isUpcoming = !$isCurrent && !$isCompleted;
                         @endphp
 
@@ -364,6 +323,7 @@
                             </button>
                         </form>
                     @else
+                        {{--
                         @if (! $hasMaintenanceStage)
                             <form method="POST"
                                 action="{{ route('project-manager.projects.workflow.maintenance', $project) }}"
@@ -375,6 +335,7 @@
                                 </button>
                             </form>
                         @endif
+                        --}}
 
                         @if ($projectTaskCount === 0)
                             <div class="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
@@ -382,6 +343,11 @@
                                 <p class="mt-1 text-xs text-amber-600">Tambahkan minimal satu tugas sebelum menyelesaikan proyek.</p>
                             </div>
                         @elseif ($incompleteProjectTaskCount === 0)
+                            @if ($waitingReviewTasks->isNotEmpty())
+                                <p class="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+                                    {{ $waitingReviewTasks->count() }} tugas masih menunggu peninjauan dan akan tetap berstatus menunggu peninjauan setelah proyek ditutup.
+                                </p>
+                            @endif
                             <form method="POST"
                                 action="{{ route('project-manager.projects.progress.complete', $project) }}"
                                 class="mt-5"
@@ -400,7 +366,7 @@
                                         {{ $incompleteProjectTaskCount }} tugas proyek belum selesai.
                                     </p>
                                     <p class="mt-1 text-xs text-amber-600">
-                                        Periksa tugas berdasarkan tahap. Jika tugas memang tidak diperlukan, PM dapat mengecualikannya dengan alasan.
+                                        Tugas yang belum selesai akan dibatalkan otomatis. Tugas yang sudah selesai tidak berubah, dan tugas yang menunggu peninjauan tetap menunggu peninjauan.
                                     </p>
                                 </div>
 
@@ -420,23 +386,25 @@
                                             </div>
 
                                             <div class="max-h-[45vh] space-y-4 overflow-y-auto px-6 py-5">
-                                                @foreach ($incompleteTasks->groupBy('project_stage_id') as $stageTasks)
+                                                @foreach ($incompleteTasks as $incompleteTask)
+                                                    <input type="hidden" name="incomplete_task_ids[]" value="{{ $incompleteTask->id }}">
+                                                @endforeach
+
+                                                @foreach ($tasksToCancel->groupBy('project_stage_id') as $stageTasks)
                                                     <section>
                                                         <h4 class="mb-2 text-sm font-semibold text-slate-700">
                                                             {{ $stageTasks->first()->stage?->name ?? 'Tahap tidak tersedia' }}
                                                         </h4>
                                                         <ul class="space-y-2">
-                                                            @foreach ($stageTasks as $incompleteTask)
+                                                            @foreach ($stageTasks as $taskToCancel)
                                                                 <li class="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5">
-                                                                    <input type="hidden" name="incomplete_task_ids[]" value="{{ $incompleteTask->id }}">
-                                                                    <span class="min-w-0 truncate text-sm text-slate-700">{{ $incompleteTask->title }}</span>
+                                                                    <span class="min-w-0 truncate text-sm text-slate-700">{{ $taskToCancel->title }}</span>
                                                                     <span class="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-semibold text-amber-800">
-                                                                        {{ match ($incompleteTask->status) {
+                                                                        {{ match ($taskToCancel->status) {
                                                                             'pending' => 'Belum Dikerjakan',
                                                                             'in_progress' => 'Dikerjakan',
-                                                                            'waiting_review' => 'Menunggu peninjauan',
                                                                             'revision' => 'Revisi',
-                                                                            default => ucfirst(str_replace('_', ' ', $incompleteTask->status)),
+                                                                            default => ucfirst(str_replace('_', ' ', $taskToCancel->status)),
                                                                         } }}
                                                                     </span>
                                                                 </li>
@@ -445,21 +413,25 @@
                                                     </section>
                                                 @endforeach
 
+                                                @if ($waitingReviewTasks->isNotEmpty())
+                                                    <section class="rounded-xl border border-blue-200 bg-blue-50 p-4">
+                                                        <h4 class="text-sm font-semibold text-blue-900">Tetap menunggu peninjauan</h4>
+                                                        <ul class="mt-2 space-y-1 text-sm text-blue-800">
+                                                            @foreach ($waitingReviewTasks as $waitingReviewTask)
+                                                                <li>{{ $waitingReviewTask->title }}</li>
+                                                            @endforeach
+                                                        </ul>
+                                                    </section>
+                                                @endif
+
                                                 <label class="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
                                                     <input type="checkbox" name="confirm_incomplete_tasks" value="1" required class="mt-0.5 rounded border-amber-300 text-amber-600 focus:ring-amber-500">
-                                                    <span>Saya memastikan semua tugas yang belum selesai di atas tidak lagi diperlukan. tugas tersebut akan dicatat sebagai pengecualian dan tidak dapat dilanjutkan setelah proyek ditutup.</span>
+                                                    <span>Saya memahami tugas belum selesai di atas akan dibatalkan saat proyek ditutup. Tugas yang sudah selesai tidak berubah dan tugas yang menunggu peninjauan tetap menunggu peninjauan.</span>
                                                 </label>
                                                 @error('confirm_incomplete_tasks')
                                                     <p class="text-xs text-red-600">{{ $message }}</p>
                                                 @enderror
 
-                                                <div>
-                                                    <label for="completion-reason" class="block text-sm font-semibold text-slate-700">Alasan pengecualian</label>
-                                                    <textarea id="completion-reason" name="completion_reason" rows="3" required maxlength="1000" class="mt-1.5 block w-full rounded-xl border-slate-300 text-sm focus:border-red-600 focus:ring-red-600" placeholder="Jelaskan mengapa tugas yang tersisa tidak perlu dilanjutkan...">{{ old('completion_reason') }}</textarea>
-                                                    @error('completion_reason')
-                                                        <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
-                                                    @enderror
-                                                </div>
                                             </div>
 
                                             <div class="flex justify-end gap-2 border-t border-slate-100 bg-slate-50 px-6 py-4">

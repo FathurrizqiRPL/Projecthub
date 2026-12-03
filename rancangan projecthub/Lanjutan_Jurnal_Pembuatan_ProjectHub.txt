@@ -26,6 +26,8 @@ php artisan make:migration create_projects_table
 php artisan make:migration create_project_stages_table
 php artisan make:migration create_project_members_table
 php artisan make:migration create_tasks_table
+php artisan make:migration add_visibility_to_all_employees_to_tasks_table
+php artisan make:migration create_task_attachments_table
 php artisan make:migration create_task_assignees_table
 php artisan make:migration create_subtasks_table
 php artisan make:migration create_subtask_attachments_table
@@ -81,12 +83,24 @@ project_id serta user_id.
 
 Tabel tasks memiliki project_id, project_stage_id, created_by, title, description, deadline,
 status, review_cycle,
-cancelled_by, cancelled_at, timestamps, serta index yang digunakan aplikasi.
+cancelled_by, cancelled_at, visible_to_all_employees, timestamps, serta index yang digunakan
+aplikasi. Kolom visible_to_all_employees ditambahkan oleh migration
+add_visibility_to_all_employees_to_tasks_table dengan nilai awal false agar data tugas yang
+sudah ada tetap tersembunyi dari karyawan yang bukan assignee.
 
 [TEMPELKAN SATU GAMBAR isi file create_tasks_table.php]
 
 
-20. Buka file database/migrations/[timestamp]_create_task_assignees_table.php dan isi dengan script di bawah.
+20. Buka file database/migrations/[timestamp]_create_task_attachments_table.php dan isi dengan script di bawah.
+
+Tabel task_attachments menyimpan task_id, uploaded_by, original_name, file_path, mime_type,
+file_size, dan timestamps. task_id mengarah ke tasks dengan cascadeOnDelete; uploaded_by
+mengarah ke users dengan restrictOnDelete.
+
+[TEMPELKAN SATU GAMBAR isi file create_task_attachments_table.php]
+
+
+21. Buka file database/migrations/[timestamp]_create_task_assignees_table.php dan isi dengan script di bawah.
 
 Tabel task_assignees menghubungkan tasks dengan users melalui task_id dan user_id. Tambahkan
 timestamps dan batas unik untuk pasangan task_id serta user_id.
@@ -94,7 +108,7 @@ timestamps dan batas unik untuk pasangan task_id serta user_id.
 [TEMPELKAN SATU GAMBAR isi file create_task_assignees_table.php]
 
 
-21. Buka file database/migrations/[timestamp]_create_subtasks_table.php dan isi dengan script di bawah.
+22. Buka file database/migrations/[timestamp]_create_subtasks_table.php dan isi dengan script di bawah.
 
 Tabel subtasks memiliki task_id, created_by, completed_by, title, description, status,
 completion_note,
@@ -103,7 +117,7 @@ completed_at, dan timestamps. Tambahkan index sesuai kebutuhan pencarian status 
 [TEMPELKAN SATU GAMBAR isi file create_subtasks_table.php]
 
 
-22. Buka file database/migrations/[timestamp]_create_subtask_attachments_table.php dan isi dengan script di bawah.
+23. Buka file database/migrations/[timestamp]_create_subtask_attachments_table.php dan isi dengan script di bawah.
 
 Tabel subtask_attachments memiliki subtask_id, uploaded_by, original_name, file_path, mime_type,
 file_size, dan timestamps.
@@ -111,7 +125,7 @@ file_size, dan timestamps.
 [TEMPELKAN SATU GAMBAR isi file create_subtask_attachments_table.php]
 
 
-23. Buka file database/migrations/[timestamp]_create_revision_items_table.php dan isi dengan script di bawah.
+24. Buka file database/migrations/[timestamp]_create_revision_items_table.php dan isi dengan script di bawah.
 
 Tabel revision_items memiliki task_id, cycle, created_by, note, completion_note, status,
 resolved_by,
@@ -120,7 +134,7 @@ resolved_at, dan timestamps. Tambahkan index untuk task_id, cycle, dan status.
 [TEMPELKAN SATU GAMBAR isi file create_revision_items_table.php]
 
 
-24. Buka file database/migrations/[timestamp]_create_project_completion_exceptions_table.php dan isi dengan script di bawah.
+25. Buka file database/migrations/[timestamp]_create_project_completion_exceptions_table.php dan isi dengan script di bawah.
 
 Tabel project_completion_exceptions memiliki project_id, task_id nullable, waived_by,
 stage_name, task_title, task_status, reason, timestamps, serta batas unik project_id dan
@@ -129,7 +143,7 @@ task_id.
 [TEMPELKAN SATU GAMBAR isi file create_project_completion_exceptions_table.php]
 
 
-25. Buka file database/migrations/[timestamp]_create_revision_attachments_table.php dan isi dengan script di bawah.
+26. Buka file database/migrations/[timestamp]_create_revision_attachments_table.php dan isi dengan script di bawah.
 
 Tabel revision_attachments memiliki revision_item_id, uploaded_by, original_name, file_path,
 mime_type, file_size, dan timestamps.
@@ -137,7 +151,7 @@ mime_type, file_size, dan timestamps.
 [TEMPELKAN SATU GAMBAR isi file create_revision_attachments_table.php]
 
 
-26. Menjalankan Migration
+27. Menjalankan Migration
 
 Setelah semua migration selesai diisi, jalankan perintah berikut:
 
@@ -149,7 +163,7 @@ urutan timestamp dan nama tabel yang dirujuk.
 [TEMPELKAN SATU GAMBAR hasil perintah php artisan migrate]
 
 
-27. Menginstal Laravel Breeze (Hanya Jika Digunakan pada Proses Awal)
+28. Menginstal Laravel Breeze (Hanya Jika Digunakan pada Proses Awal)
 
 Jika proses awal pembuatan aplikasi memang menggunakan Breeze, jalankan command berikut:
 
@@ -169,15 +183,15 @@ dependency yang masih dipakai.
 [TEMPELKAN SATU GAMBAR proses instalasi Breeze jika memang dilakukan]
 
 
-28. Buat file app/Models/User.php dan isi dengan script di bawah.
+29. Buat file app/Models/User.php dan isi dengan script di bawah.
 
-Model User memuat atribut yang dapat diisi, atribut tersembunyi, casts password, dan relasi
-ke proyek.
+Model User memuat atribut yang dapat diisi, atribut tersembunyi, casts password, serta relasi
+ke proyek dan lampiran task yang diunggah.
 
 [TEMPELKAN SATU GAMBAR isi file app/Models/User.php]
 
 
-29. Buat file app/Models/Project.php dan isi dengan script di bawah.
+30. Buat file app/Models/Project.php dan isi dengan script di bawah.
 
 Model Project memuat casts tanggal serta relasi ke creator, stages, currentStage, members,
 tasks, dan completionExceptions.
@@ -185,23 +199,30 @@ tasks, dan completionExceptions.
 [TEMPELKAN SATU GAMBAR isi file app/Models/Project.php]
 
 
-30. Buat file app/Models/ProjectStage.php dan isi dengan script di bawah.
+31. Buat file app/Models/ProjectStage.php dan isi dengan script di bawah.
 
 Model ProjectStage memuat casts completed_at serta relasi ke project dan tasks.
 
 [TEMPELKAN SATU GAMBAR isi file app/Models/ProjectStage.php]
 
 
-31. Buat file app/Models/Task.php dan isi dengan script di bawah.
+32. Buat file app/Models/Task.php dan isi dengan script di bawah.
 
 Model Task memuat casts deadline, review_cycle, cancelled_at, serta relasi ke project,
-stage, assignees, subtasks,
+stage, assignees, attachments, subtasks,
 revisionItems, completionException, creator, dan canceller.
 
 [TEMPELKAN SATU GAMBAR isi file app/Models/Task.php]
 
 
-32. Buat file app/Models/Subtask.php dan isi dengan script di bawah.
+33. Buat file app/Models/TaskAttachment.php dan isi dengan script di bawah.
+
+Model TaskAttachment memiliki relasi ke task serta pengguna yang mengunggah lampiran.
+
+[TEMPELKAN SATU GAMBAR isi file app/Models/TaskAttachment.php]
+
+
+34. Buat file app/Models/Subtask.php dan isi dengan script di bawah.
 
 Model Subtask memuat casts completed_at serta relasi ke task, creator, attachments, dan
 completer.
@@ -209,14 +230,14 @@ completer.
 [TEMPELKAN SATU GAMBAR isi file app/Models/Subtask.php]
 
 
-33. Buat file app/Models/SubtaskAttachment.php dan isi dengan script di bawah.
+35. Buat file app/Models/SubtaskAttachment.php dan isi dengan script di bawah.
 
 Model SubtaskAttachment memiliki relasi ke subtask serta pengguna yang mengunggah lampiran.
 
 [TEMPELKAN SATU GAMBAR isi file app/Models/SubtaskAttachment.php]
 
 
-34. Buat file app/Models/RevisionItem.php dan isi dengan script di bawah.
+36. Buat file app/Models/RevisionItem.php dan isi dengan script di bawah.
 
 Model RevisionItem memuat casts cycle dan resolved_at, serta relasi ke task, creator,
 resolver, dan
@@ -225,14 +246,14 @@ attachments.
 [TEMPELKAN SATU GAMBAR isi file app/Models/RevisionItem.php]
 
 
-35. Buat file app/Models/RevisionAttachment.php dan isi dengan script di bawah.
+37. Buat file app/Models/RevisionAttachment.php dan isi dengan script di bawah.
 
 Model RevisionAttachment memiliki relasi ke revision item serta pengguna pengunggah.
 
 [TEMPELKAN SATU GAMBAR isi file app/Models/RevisionAttachment.php]
 
 
-36. Buat file app/Models/ProjectCompletionException.php dan isi dengan script di bawah.
+38. Buat file app/Models/ProjectCompletionException.php dan isi dengan script di bawah.
 
 Model ProjectCompletionException memiliki relasi ke project, task, serta pengguna yang memberi
 pengecualian.
@@ -240,7 +261,7 @@ pengecualian.
 [TEMPELKAN SATU GAMBAR isi file app/Models/ProjectCompletionException.php]
 
 
-37. Buat file app/Http/Controllers/Auth/AuthController.php dan isi dengan script di bawah.
+39. Buat file app/Http/Controllers/Auth/AuthController.php dan isi dengan script di bawah.
 
 Jika belum tersedia, buat folder Auth di dalam app/Http/Controllers. Controller ini menangani
 login, autentikasi, penggantian password, dan logout.
@@ -248,58 +269,64 @@ login, autentikasi, penggantian password, dan logout.
 [TEMPELKAN SATU GAMBAR isi file app/Http/Controllers/Auth/AuthController.php]
 
 
-38. Buat file app/Http/Controllers/AdminController.php dan isi dengan script di bawah.
+40. Buat file app/Http/Controllers/AdminController.php dan isi dengan script di bawah.
 
 Controller ini menangani dashboard admin dan pengelolaan akun pengguna.
 
 [TEMPELKAN SATU GAMBAR isi file app/Http/Controllers/AdminController.php]
 
 
-39. Buat file app/Http/Controllers/PMController.php dan isi dengan script di bawah.
+41. Buat file app/Http/Controllers/PMController.php dan isi dengan script di bawah.
 
 Controller ini menangani dashboard, proyek, workflow, anggota proyek, tugas, review, dan
-laporan Project Manager.
+laporan Project Manager. Pada method pembuatan dan pengeditan task, validasi maksimal 5
+lampiran per unggahan dan 10 MB per file, simpan file di disk local private, lalu catat
+metadata dan pengunggahnya. Wajibkan pilihan visible_to_all_employees bernilai 0 atau 1 saat
+membuat task, dan simpan pilihan tersebut agar PM dapat mengatur visibilitas tugas.
 
 [TEMPELKAN SATU GAMBAR isi file app/Http/Controllers/PMController.php]
 
 
-40. Buat file app/Http/Controllers/KaryawanController.php dan isi dengan script di bawah.
+42. Buat file app/Http/Controllers/KaryawanController.php dan isi dengan script di bawah.
 
 Controller ini menangani proyek dan tugas karyawan, subtugas, lampiran, dan pengajuan tugas
-untuk review.
+untuk review. Izinkan semua karyawan melihat task hanya jika visibilitasnya dibuka oleh PM;
+karyawan yang bukan assignee tetap tidak dapat mengubah status atau mengerjakan task. Pada
+detail task, muat lampiran dan sediakan unduhan hanya setelah memastikan karyawan berhak
+melihat task tersebut.
 
 [TEMPELKAN SATU GAMBAR isi file app/Http/Controllers/KaryawanController.php]
 
 
-41. Buat file app/Http/Controllers/ProfileController.php dan isi dengan script di bawah.
+43. Buat file app/Http/Controllers/ProfileController.php dan isi dengan script di bawah.
 
 Controller ini menangani tampilan dan perubahan profil, password, serta pengaturan akun pengguna.
 
 [TEMPELKAN SATU GAMBAR isi file app/Http/Controllers/ProfileController.php]
 
 
-42. Buat file app/Http/Middleware/RoleMiddleware.php dan isi dengan script di bawah.
+44. Buat file app/Http/Middleware/RoleMiddleware.php dan isi dengan script di bawah.
 
 Middleware ini memeriksa role pengguna sebelum mengakses halaman tertentu.
 
 [TEMPELKAN SATU GAMBAR isi file app/Http/Middleware/RoleMiddleware.php]
 
 
-43. Buat file app/Http/Middleware/EnsurePasswordIsChanged.php dan isi dengan script di bawah.
+45. Buat file app/Http/Middleware/EnsurePasswordIsChanged.php dan isi dengan script di bawah.
 
 Middleware ini mengarahkan pengguna yang masih wajib mengganti password.
 
 [TEMPELKAN SATU GAMBAR isi file app/Http/Middleware/EnsurePasswordIsChanged.php]
 
 
-44. Buka file bootstrap/app.php dan tambahkan alias middleware seperti script di bawah.
+46. Buka file bootstrap/app.php dan tambahkan alias middleware seperti script di bawah.
 
 Alias role dan password.changed membuat middleware dapat digunakan pada route.
 
 [TEMPELKAN SATU GAMBAR bagian alias middleware di bootstrap/app.php]
 
 
-45. Buat file database/seeders/AdminSeeder.php dan isi dengan script di bawah.
+47. Buat file database/seeders/AdminSeeder.php dan isi dengan script di bawah.
 
 Seeder ini membuat akun admin awal. Untuk keamanan, gunakan password awal hanya untuk pengembangan dan
 wajibkan penggantian password saat login pertama.
@@ -307,14 +334,14 @@ wajibkan penggantian password saat login pertama.
 [TEMPELKAN SATU GAMBAR isi file database/seeders/AdminSeeder.php]
 
 
-46. Buka file database/seeders/DatabaseSeeder.php dan isi dengan script di bawah.
+48. Buka file database/seeders/DatabaseSeeder.php dan isi dengan script di bawah.
 
 Panggil AdminSeeder agar akun admin awal dibuat ketika seeder dijalankan.
 
 [TEMPELKAN SATU GAMBAR isi file database/seeders/DatabaseSeeder.php]
 
 
-47. Menjalankan Seeder
+49. Menjalankan Seeder
 
 Jalankan seeder dari Terminal:
 
@@ -323,36 +350,38 @@ php artisan db:seed
 [TEMPELKAN SATU GAMBAR hasil perintah php artisan db:seed]
 
 
-48. Buka file routes/web.php dan isi dengan script di bawah.
+50. Buka file routes/web.php dan isi dengan script di bawah.
 
 Route ini mencakup halaman utama, dashboard, admin, project manager, employee, dan profile.
 Pasang middleware auth, role, serta password.changed sesuai akses masing-masing.
+Tambahkan route unduh task attachment pada grup PM dan employee, dengan parameter task serta
+attachment.
 
 [TEMPELKAN SATU GAMBAR isi file routes/web.php]
 
 
-49. Buka file routes/auth.php dan isi dengan script di bawah.
+51. Buka file routes/auth.php dan isi dengan script di bawah.
 
 Route ini menangani login, logout, dan penggantian password.
 
 [TEMPELKAN SATU GAMBAR isi file routes/auth.php]
 
 
-50. Buat file app/View/Components/AppLayout.php dan isi dengan script di bawah.
+52. Buat file app/View/Components/AppLayout.php dan isi dengan script di bawah.
 
 Class component ini menyediakan layout aplikasi untuk digunakan oleh view.
 
 [TEMPELKAN SATU GAMBAR isi file app/View/Components/AppLayout.php]
 
 
-51. Buat file app/View/Components/GuestLayout.php dan isi dengan script di bawah.
+53. Buat file app/View/Components/GuestLayout.php dan isi dengan script di bawah.
 
 Class component ini menyediakan layout halaman guest atau autentikasi.
 
 [TEMPELKAN SATU GAMBAR isi file app/View/Components/GuestLayout.php]
 
 
-52. Buka file resources/views/dashboard.blade.php dan isi dengan script di bawah.
+54. Buka file resources/views/dashboard.blade.php dan isi dengan script di bawah.
 
 File dashboard ini berada langsung di folder resources/views, terpisah dari folder tampilan
 berdasarkan role.
@@ -360,7 +389,7 @@ berdasarkan role.
 [TEMPELKAN SATU GAMBAR kode resources/views/dashboard.blade.php]
 
 
-53. Buka file resources/views/profile.blade.php dan isi dengan script di bawah.
+55. Buka file resources/views/profile.blade.php dan isi dengan script di bawah.
 
 File profile ini berada langsung di folder resources/views, terpisah dari folder tampilan
 berdasarkan role.
@@ -368,7 +397,7 @@ berdasarkan role.
 [TEMPELKAN SATU GAMBAR kode resources/views/profile.blade.php]
 
 
-54. Membuat Tampilan Layout
+56. Membuat Tampilan Layout
 
 Buat dan isi file-file layout di dalam folder resources/views/layouts. Layout digunakan sebagai
 kerangka halaman untuk setiap role dan halaman guest.
@@ -383,7 +412,7 @@ resources/views/layouts/
 [TEMPELKAN SATU GAMBAR struktur folder resources/views/layouts]
 
 
-55. Membuat Blade Components
+57. Membuat Blade Components
 
 Buat dan isi component Blade yang digunakan kembali di berbagai halaman. Simpan file-file
 berikut di dalam folder resources/views/components.
@@ -407,7 +436,7 @@ resources/views/components/
 [TEMPELKAN SATU GAMBAR struktur folder resources/views/components]
 
 
-56. Membuat Tampilan Admin
+58. Membuat Tampilan Admin
 
 Buat dan isi tampilan admin di dalam folder resources/views/admin. Folder users berisi
 halaman pengelolaan akun pengguna.
@@ -423,7 +452,7 @@ resources/views/admin/
 [TEMPELKAN SATU GAMBAR struktur folder resources/views/admin]
 
 
-57. Membuat Tampilan Project Manager
+59. Membuat Tampilan Project Manager
 
 Buat dan isi tampilan Project Manager di dalam folder resources/views/project-manager.
 Tampilan dikelompokkan ke dalam folder projects, tasks, dan reports.
@@ -448,10 +477,17 @@ resources/views/project-manager/
     index.blade.php
     show.blade.php
 
+Pada create.blade.php dan edit.blade.php, buat form multipart dengan input lampiran
+multiple. Batasi maksimal 5 file berukuran 10 MB per file. Pada show.blade.php, tampilkan
+nama setiap lampiran dan tautan unduh melalui route aplikasi; jangan gunakan URL storage
+publik. Pada create dan edit, tambahkan radio Ya/Tidak untuk menentukan apakah semua
+karyawan boleh melihat task. Jangan pilih opsi secara default pada form pembuatan dan
+tampilkan validasi wajib jika PM belum memilih.
+
 [TEMPELKAN SATU GAMBAR struktur folder resources/views/project-manager]
 
 
-58. Membuat Tampilan Employee
+60. Membuat Tampilan Employee
 
 Buat dan isi tampilan Employee di dalam folder resources/views/employee. Folder projects
 berisi halaman proyek yang melibatkan Employee, sedangkan folder tasks berisi halaman tugas.
@@ -464,20 +500,29 @@ resources/views/employee/
     index.blade.php
     show.blade.php
 
+Pada show.blade.php, tampilkan daftar lampiran task dan tautan unduh melalui route employee
+yang memeriksa hak akses. Tampilkan task publik pada daftar tugas untuk semua karyawan dan
+beri penanda baca-saja jika karyawan bukan assignee.
+
 [TEMPELKAN SATU GAMBAR struktur folder resources/views/employee]
 
 
-59. Membuat Tampilan Autentikasi
+61. Buka file resources/views/auth/login.blade.php dan sesuaikan dengan script di bawah.
 
-Buat dan isi tampilan login serta penggantian password di folder resources/views/auth.
-resources/views/auth/
-  change-password.blade.php
-  login.blade.php
+File login dibuat oleh scaffold Breeze, kemudian disesuaikan untuk menggunakan nama pengguna
+dan kata sandi.
 
-[TEMPELKAN SATU GAMBAR struktur folder resources/views/auth]
+[TEMPELKAN SATU GAMBAR kode resources/views/auth/login.blade.php]
 
 
-60. Memeriksa Route
+62. Buat file resources/views/auth/change-password.blade.php dan isi dengan script di bawah.
+
+File ini dibuat khusus untuk menampilkan formulir penggantian kata sandi.
+
+[TEMPELKAN SATU GAMBAR kode resources/views/auth/change-password.blade.php]
+
+
+63. Memeriksa Route
 
 Jalankan perintah berikut untuk melihat route yang terdaftar:
 
@@ -486,7 +531,7 @@ php artisan route:list
 [TEMPELKAN SATU GAMBAR hasil perintah php artisan route:list]
 
 
-61. Membuat Tautan Penyimpanan Foto
+64. Membuat Tautan Penyimpanan Foto
 
 Agar foto profil yang disimpan pada storage dapat ditampilkan melalui browser, jalankan
 perintah berikut satu kali:
@@ -498,7 +543,7 @@ Perintah ini membuat tautan dari public/storage ke penyimpanan file public Larav
 [TEMPELKAN SATU GAMBAR hasil perintah php artisan storage:link]
 
 
-62. Build Asset Frontend
+65. Build Asset Frontend
 
 Sebelum menjalankan aplikasi, buat asset frontend untuk digunakan oleh website:
 
@@ -510,7 +555,7 @@ Jika dependency frontend belum terpasang, jalankan npm install terlebih dahulu.
 [TEMPELKAN SATU GAMBAR hasil perintah npm run build]
 
 
-63. Menjalankan Aplikasi
+66. Menjalankan Aplikasi
 
 Jalankan server Laravel dari Terminal:
 

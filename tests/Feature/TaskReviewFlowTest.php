@@ -2,9 +2,12 @@
 
 use App\Models\Project;
 use App\Models\ProjectStage;
+use App\Models\RevisionItem;
 use App\Models\Subtask;
 use App\Models\Task;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * @return array{manager: User, employee: User, project: Project, task: Task}
@@ -137,7 +140,12 @@ it('lists manager tasks grouped by project with project search and a review filt
             route('project-manager.projects.tasks.index', $reviewProject),
             false
         )
-        ->assertSee('Lihat Task Project')
+        ->assertSee(
+            route('project-manager.projects.tasks.show', [$reviewProject, $reviewTask]),
+            false
+        )
+        ->assertSee('Detail tugas')
+        ->assertSee('Lihat tugas proyek')
         ->assertDontSee(
             route('project-manager.projects.tasks.index', [
                 'project' => $reviewProject,
@@ -173,6 +181,157 @@ it('lists manager tasks grouped by project with project search and a review filt
         ->assertDontSee($anotherManagerProject->name);
 });
 
+it('cancels unfinished tasks when closing a project while preserving completed and review tasks', function () {
+    [
+        'manager' => $manager,
+        'project' => $project,
+        'task' => $unfinishedTask,
+    ] = createTaskReviewContext();
+    $stage = $unfinishedTask->stage;
+    $stage->update(['name' => 'Deployment']);
+    $project->update(['current_stage_id' => $stage->id]);
+
+    $completedTask = Task::create([
+        'project_id' => $project->id,
+        'project_stage_id' => $stage->id,
+        'created_by' => $manager->id,
+        'title' => 'Already completed',
+        'status' => 'completed',
+    ]);
+    $reviewTask = Task::create([
+        'project_id' => $project->id,
+        'project_stage_id' => $stage->id,
+        'created_by' => $manager->id,
+        'title' => 'Still waiting for review',
+        'status' => 'waiting_review',
+    ]);
+
+    $this->actingAs($manager)
+        ->get(route('project-manager.projects.show', $project))
+        ->assertOk()
+        ->assertSee('Tinjau dan Selesaikan Proyek')
+        ->assertSee($unfinishedTask->title)
+        ->assertSee($reviewTask->title);
+
+    $this->actingAs($manager)
+        ->post(route('project-manager.projects.progress.complete', $project), [
+            'incomplete_task_ids' => [$unfinishedTask->id, $reviewTask->id],
+            'confirm_incomplete_tasks' => '1',
+        ])
+        ->assertRedirect();
+
+    expect($project->fresh()->status)->toBe('completed')
+        ->and($unfinishedTask->fresh()->status)->toBe('cancelled')
+        ->and($unfinishedTask->fresh()->cancelled_by)->toBe($manager->id)
+        ->and($unfinishedTask->fresh()->cancelled_at)->not->toBeNull()
+        ->and($completedTask->fresh()->status)->toBe('completed')
+        ->and($reviewTask->fresh()->status)->toBe('waiting_review')
+        ->and($project->completionExceptions()->count())->toBe(0);
+
+    $this->actingAs($manager)
+        ->get(route('project-manager.projects.show', $project))
+        ->assertOk()
+        ->assertSee('Deployment')
+        ->assertSee('Selesai')
+        ->assertSee('border-emerald-200 bg-emerald-50', false)
+        ->assertDontSee('Fase Saat Ini')
+        ->assertDontSee('border-red-200 bg-red-50 ring-1 ring-red-100', false);
+});
+
+it('accepts revision requests as a list of items', function () {
+    [
+        'manager' => $manager,
+        'project' => $project,
+        'task' => $task,
+        'employee' => $employee,
+    ] = createTaskReviewContext('waiting_review');
+
+    $this->actingAs($manager)
+        ->post(route('project-manager.projects.tasks.request-revision', [$project, $task]), [
+            'revision_items' => [
+                [
+                    'title' => 'Validasi formulir',
+                    'note' => 'Pastikan seluruh field wajib dicek.',
+                ],
+                [
+                    'title' => 'Tampilan mobile',
+                    'note' => 'Rapikan tata letak pada layar kecil.',
+                ],
+            ],
+        ])
+        ->assertRedirect();
+
+    $revisionItems = $task->revisionItems()->get();
+
+    expect($task->fresh()->status)->toBe('revision')
+        ->and($revisionItems->pluck('note')->all())
+        ->toBe([
+            'Pastikan seluruh field wajib dicek.',
+            'Rapikan tata letak pada layar kecil.',
+        ])
+        ->and($revisionItems->pluck('title')->all())
+        ->toBe(['Validasi formulir', 'Tampilan mobile']);
+
+    $this->actingAs($manager)
+        ->get(route('project-manager.projects.tasks.show', [$project, $task]))
+        ->assertOk()
+        ->assertSee('Riwayat Item Revisi')
+        ->assertSee('Validasi formulir')
+        ->assertSee('Pastikan seluruh field wajib dicek.')
+        ->assertSee('Tampilan mobile')
+        ->assertSee('Rapikan tata letak pada layar kecil.');
+
+    $this->actingAs($employee)
+        ->get(route('employee.tasks.show', $task))
+        ->assertOk()
+        ->assertSee('Item Revisi')
+        ->assertSee('Validasi formulir')
+        ->assertSee('Pastikan seluruh field wajib dicek.')
+        ->assertSee('Tampilan mobile')
+        ->assertSee('Rapikan tata letak pada layar kecil.');
+});
+
+it('allows an employee to resolve a revision item with multiple proof files', function () {
+    Storage::fake('local');
+    [
+        'manager' => $manager,
+        'employee' => $employee,
+        'task' => $task,
+    ] = createTaskReviewContext('revision');
+    $task->update(['review_cycle' => 1]);
+    $revisionItem = RevisionItem::create([
+        'task_id' => $task->id,
+        'cycle' => 1,
+        'created_by' => $manager->id,
+        'note' => RevisionItem::encodeTitleAndNote('Fix validation', 'Correct the form validation.'),
+        'status' => 'open',
+    ]);
+
+    $this->actingAs($employee)
+        ->get(route('employee.tasks.show', $task))
+        ->assertOk()
+        ->assertSee('data-file-dropzone', false)
+        ->assertSee('multiple', false);
+
+    $this->actingAs($employee)
+        ->patch(route('employee.tasks.revisions.update', [$task, $revisionItem]), [
+            'completion_note' => 'Validation has been corrected.',
+            'attachments' => [
+                UploadedFile::fake()->create('validation-proof.pdf', 10, 'application/pdf'),
+                UploadedFile::fake()->create('validation-screenshot.jpg', 10, 'image/jpeg'),
+            ],
+        ])
+        ->assertRedirect(route('employee.tasks.show', $task));
+
+    expect($revisionItem->fresh()->status)->toBe('resolved')
+        ->and($revisionItem->attachments()->count())->toBe(2)
+        ->and($task->fresh()->status)->toBe('in_progress');
+
+    foreach ($revisionItem->attachments as $attachment) {
+        Storage::disk('local')->assertExists($attachment->file_path);
+    }
+});
+
 it('keeps revision history through follow-up cycles until approval', function () {
     [
         'manager' => $manager,
@@ -188,7 +347,9 @@ it('keeps revision history through follow-up cycles until approval', function ()
 
     $this->actingAs($manager)
         ->get(route('project-manager.projects.tasks.show', [$project, $task]))
-        ->assertOk();
+        ->assertOk()
+        ->assertSee('Daftar item revisi')
+        ->assertSee('Tambah item revisi');
 
     $this->actingAs($manager)
         ->post(route('project-manager.projects.tasks.request-revision', [$project, $task]), [

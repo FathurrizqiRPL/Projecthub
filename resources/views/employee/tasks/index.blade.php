@@ -15,13 +15,14 @@
         </p>
     </div>
 
-    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         @foreach ([
             ['label' => 'Total tugas', 'value' => $taskSummary['total'], 'hint' => 'Semua tugas yang diberikan'],
             ['label' => 'Belum dikerjakan', 'value' => $taskSummary['pending'], 'hint' => 'Menunggu untuk dimulai'],
             ['label' => 'Sedang dikerjakan', 'value' => $taskSummary['in_progress'], 'hint' => 'Tugas yang sedang berjalan'],
             ['label' => 'Revisi', 'value' => $taskSummary['revision'], 'hint' => 'Perlu diperbaiki'],
             ['label' => 'Selesai', 'value' => $taskSummary['completed'], 'hint' => 'Tugas yang telah selesai'],
+            ['label' => 'Dibatalkan', 'value' => $taskSummary['cancelled'], 'hint' => 'Tugas yang dibatalkan'],
         ] as $summary)
             <div class="rounded-2xl border border-slate-200 bg-[#fffdfa] p-5 shadow-sm">
                 <p class="text-sm font-medium text-slate-500">{{ $summary['label'] }}</p>
@@ -108,15 +109,15 @@
     </section>
 
     <div>
-        <h3 class="text-lg font-bold text-slate-900">Semua tugas</h3>
-        <p class="mt-1 text-sm text-slate-500">Daftar tugas yang diberikan kepada Anda.</p>
+        <h3 class="text-lg font-bold text-slate-900">Tugas yang dapat Anda lihat</h3>
+        <p class="mt-1 text-sm text-slate-500">Berisi tugas yang ditugaskan kepada Anda dan tugas yang dibuka PM untuk semua karyawan.</p>
     </div>
 
     @if ($tasks->isEmpty())
         <div class="rounded-2xl border border-dashed border-slate-200 bg-[#fffdfa] p-10 text-center">
             <div class="flex items-center justify-center w-12 h-12 mx-auto text-red-600 rounded-2xl bg-red-50">
                 <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 11l3 3L22 4M5 13l4 4L19 7"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
                 </svg>
             </div>
 
@@ -125,7 +126,7 @@
             </p>
 
             <p class="mt-1 text-xs text-slate-400">
-                tugas yang diberikan Manajer proyek akan tampil di sini.
+                Tugas yang diberikan kepada Anda atau dibuka PM untuk semua karyawan akan tampil di sini.
             </p>
         </div>
     @else
@@ -170,6 +171,11 @@
                                 <h3 class="font-bold text-slate-900">
                                     {{ $task->title }}
                                 </h3>
+                                @unless ($task->assignees->contains('id', auth()->id()))
+                                    <span class="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-600">
+                                        Hanya lihat
+                                    </span>
+                                @endunless
 
                                 <span @class([
                                     'rounded-full border px-2.5 py-1 text-[10px] font-semibold',
@@ -238,7 +244,7 @@
 
                         <a href="{{ route('employee.tasks.show', $task) }}"
                             class="shrink-0 rounded-xl bg-slate-900 px-4 py-2.5 text-center text-xs font-semibold text-white transition hover:bg-slate-800">
-                            Detail tugas
+                            {{ $task->assignees->contains('id', auth()->id()) ? 'Detail tugas' : 'Lihat detail saja' }}
                         </a>
                     </div>
                 </div>
