@@ -44,6 +44,7 @@ class AdminController extends Controller
             'search' => ['nullable', 'string', 'max:255'],
             'role' => ['nullable', Rule::in(['admin', 'project_manager', 'employee'])],
             'status' => ['nullable', Rule::in(['active', 'inactive'])],
+            'email_status' => ['nullable', Rule::in(['missing', 'pending', 'verified'])],
         ]);
         $search = $validated['search'] ?? '';
 
@@ -63,6 +64,15 @@ class AdminController extends Controller
             ->when($validated['status'] ?? null, function ($query, string $status): void {
                 $query->where('status', $status);
             })
+            ->when(($validated['email_status'] ?? null) === 'missing', function ($query): void {
+                $query->whereNull('email');
+            })
+            ->when(($validated['email_status'] ?? null) === 'pending', function ($query): void {
+                $query->whereNotNull('email')->whereNull('email_verified_at');
+            })
+            ->when(($validated['email_status'] ?? null) === 'verified', function ($query): void {
+                $query->whereNotNull('email')->whereNotNull('email_verified_at');
+            })
             ->orderBy('name')
             ->get();
 
@@ -72,6 +82,7 @@ class AdminController extends Controller
                 'search' => $search,
                 'role' => $validated['role'] ?? '',
                 'status' => $validated['status'] ?? '',
+                'email_status' => $validated['email_status'] ?? '',
             ],
         ]);
     }
@@ -104,13 +115,7 @@ class AdminController extends Controller
                 'regex:/^[a-zA-Z0-9._-]+$/',
                 'unique:users,username',
             ],
-            'email' => [
-                'nullable',
-                'string',
-                'email',
-                'max:255',
-                'unique:users,email',
-            ],
+            'email' => ['prohibited'],
             'role' => [
                 'required',
                 Rule::in([
@@ -144,9 +149,6 @@ class AdminController extends Controller
             'username.regex' => 'Username hanya boleh berisi huruf, angka, titik, tanda hubung, dan garis bawah.',
             'username.unique' => 'Username sudah digunakan.',
 
-            'email.email' => 'Format email tidak valid.',
-            'email.unique' => 'Email sudah digunakan.',
-
             'role.required' => 'Role wajib dipilih.',
         ]);
 
@@ -155,7 +157,7 @@ class AdminController extends Controller
         $user = User::create([
             'name' => $validated['name'],
             'username' => strtolower($validated['username']),
-            'email' => ($validated['email'] ?? null) ?: null,
+            'email' => null,
             'role' => $validated['role'],
             'department_id' => $validated['department_id'],
             'skills' => $validated['skills'] ?? null,
@@ -290,10 +292,18 @@ class AdminController extends Controller
             'role.required' => 'Role wajib dipilih.',
         ]);
 
+        $email = ($validated['email'] ?? null) ?: null;
+        $emailWasChanged = $user->email !== $email;
+
+        if ($emailWasChanged) {
+            $user->email_verified_at = null;
+            $user->save();
+        }
+
         $user->update([
             'name' => $validated['name'],
             'username' => strtolower($validated['username']),
-            'email' => ($validated['email'] ?? null) ?: null,
+            'email' => $email,
             'role' => $validated['role'],
             'department_id' => $validated['department_id'] ?? null,
             'skills' => $validated['skills'] ?? null,

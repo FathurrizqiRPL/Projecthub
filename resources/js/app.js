@@ -11,10 +11,11 @@ const initializeApp = () => {
         const fileList = upload.querySelector('[data-file-list]');
         const errorMessage = upload.querySelector('[data-file-error]');
         const maxFiles = Number(upload.dataset.maxFiles || (input.multiple ? 5 : 1));
+        let selectedFiles = [...input.files];
         let dropError = '';
 
         const renderFiles = () => {
-            const files = [...input.files];
+            const files = selectedFiles;
             fileList.replaceChildren();
 
             files.forEach((file, index) => {
@@ -32,12 +33,9 @@ const initializeApp = () => {
                 removeButton.setAttribute('aria-label', `Hapus ${file.name}`);
                 removeButton.addEventListener('click', () => {
                     const transfer = new DataTransfer();
+                    selectedFiles = files.filter((_, selectedIndex) => selectedIndex !== index);
 
-                    files.forEach((selectedFile, selectedIndex) => {
-                        if (selectedIndex !== index) {
-                            transfer.items.add(selectedFile);
-                        }
-                    });
+                    selectedFiles.forEach((selectedFile) => transfer.items.add(selectedFile));
 
                     input.files = transfer.files;
                     dropError = '';
@@ -62,19 +60,24 @@ const initializeApp = () => {
                 return;
             }
 
-            const selectedFiles = input.multiple ? [...input.files] : [];
-            const existingFiles = new Set();
+            const filesToKeep = input.multiple ? selectedFiles : [];
+            const existingFiles = new Set(filesToKeep.map((file) => (
+                `${file.name}:${file.size}:${file.lastModified}:${file.type}`
+            )));
             const transfer = new DataTransfer();
 
-            [...selectedFiles, ...droppedFiles].forEach((file) => {
+            selectedFiles = [...filesToKeep];
+
+            droppedFiles.forEach((file) => {
                 const key = `${file.name}:${file.size}:${file.lastModified}:${file.type}`;
 
                 if (!existingFiles.has(key)) {
-                    transfer.items.add(file);
+                    selectedFiles.push(file);
                     existingFiles.add(key);
                 }
             });
 
+            selectedFiles.forEach((file) => transfer.items.add(file));
             input.files = transfer.files;
             dropError = '';
             renderFiles();
@@ -93,8 +96,7 @@ const initializeApp = () => {
         };
 
         input.addEventListener('change', () => {
-            dropError = '';
-            renderFiles();
+            addFiles([...input.files]);
         });
 
         ['dragenter', 'dragover'].forEach((eventName) => {

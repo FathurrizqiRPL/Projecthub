@@ -39,9 +39,21 @@ class User extends Authenticatable
     {
         return [
             'password' => 'hashed',
+            'email_verified_at' => 'datetime',
             'joined_at' => 'date',
             'must_change_password' => 'boolean',
         ];
+    }
+
+    public function emailVerificationStatus(): string
+    {
+        if (! $this->email) {
+            return 'Belum diisi';
+        }
+
+        return $this->email_verified_at
+            ? 'Terverifikasi'
+            : 'Menunggu verifikasi';
     }
 
     public function projects(): BelongsToMany

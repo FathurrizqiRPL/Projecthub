@@ -59,6 +59,7 @@ it('allows the owning project manager to edit task details and assignees', funct
         'role' => 'employee',
         'must_change_password' => false,
     ]);
+    $deadline = today()->addDays(10)->toDateString();
     $project->members()->attach($replacementEmployee->id);
 
     $this->actingAs($manager)
@@ -73,14 +74,14 @@ it('allows the owning project manager to edit task details and assignees', funct
             'visible_to_all_employees' => '1',
             'project_stage_id' => $stage->id,
             'assignees' => [$replacementEmployee->id],
-            'deadline' => '2026-10-30',
+            'deadline' => $deadline,
         ])
         ->assertRedirect(route('project-manager.projects.tasks.show', [$project, $task]));
 
     expect($task->fresh()->title)->toBe('Updated task')
         ->and($task->fresh()->description)->toBe('Updated description')
         ->and($task->fresh()->visible_to_all_employees)->toBeTrue()
-        ->and($task->fresh()->deadline?->format('Y-m-d'))->toBe('2026-10-30')
+        ->and($task->fresh()->deadline?->format('Y-m-d'))->toBe($deadline)
         ->and($task->fresh()->assignees->modelKeys())->toBe([$replacementEmployee->id])
         ->and($task->fresh()->status)->toBe('pending');
 });

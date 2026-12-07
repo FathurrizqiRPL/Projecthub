@@ -92,25 +92,17 @@
                 <div>
                     <x-input-label
                         for="email"
-                        value="Alamat email (opsional)"
+                        value="Alamat email"
                     />
 
-                    <x-text-input
+                    <div
                         id="email"
-                        name="email"
-                        type="email"
-                        class="mt-2 block w-full"
-                        :value="old('email')"
-                        placeholder="contoh@email.com"
-                    />
-
-                    <x-input-error
-                        :messages="$errors->get('email')"
-                        class="mt-2"
-                    />
-                    <p class="mt-2 text-xs text-slate-400">
-                        Email akun hanya dapat diatur oleh administrator dan tidak diverifikasi melalui email.
-                    </p>
+                        class="mt-2 flex min-h-[42px] items-center rounded-md
+                               border border-slate-200 bg-slate-50 px-3
+                               text-sm text-slate-500"
+                    >
+                        Akan diisi oleh pengguna saat pertama kali masuk.
+                    </div>
                 </div>
 
                 <div>

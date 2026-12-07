@@ -281,6 +281,19 @@
                 >
                     {{ $user->email ?: 'Belum diisi' }}
                 </p>
+                <span
+                    class="mt-2 inline-flex rounded-full px-2.5 py-1
+                           text-xs font-semibold
+                        {{
+                            ! $user->email
+                                ? 'bg-slate-100 text-slate-500'
+                                : ($user->email_verified_at
+                                    ? 'bg-emerald-50 text-emerald-600'
+                                    : 'bg-amber-50 text-amber-700')
+                        }}"
+                >
+                    {{ $user->emailVerificationStatus() }}
+                </span>
             </div>
 
             <div>

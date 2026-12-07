@@ -12,6 +12,17 @@
         </p>
         </div>
 
+    <form method="POST" action="{{ route('logout') }}" class="mb-5">
+        @csrf
+        <button
+            type="submit"
+            class="inline-flex items-center gap-2 text-sm font-semibold text-slate-500 transition hover:text-red-600"
+        >
+            <span aria-hidden="true">&larr;</span>
+            Kembali ke halaman login
+        </button>
+    </form>
+
     <form method="POST" action="{{ route('password.change.update') }}" class="space-y-5">
         @csrf
         @method('PUT')

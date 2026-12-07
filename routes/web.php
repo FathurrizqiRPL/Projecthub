@@ -49,6 +49,7 @@ Route::get('dashboard', function () {
     ->middleware([
         'auth',
         'password.changed',
+        'email.verified',
     ])
     ->name('dashboard');
 
@@ -59,6 +60,7 @@ Admin Routes
 Route::middleware([
     'auth',
     'password.changed',
+    'email.verified',
     'role:admin',
 ])
     ->prefix('admin')
@@ -142,6 +144,7 @@ Project Manager Routes
 Route::middleware([
     'auth',
     'password.changed',
+    'email.verified',
     'role:project_manager',
 ])
     ->prefix('project-manager')
@@ -292,6 +295,7 @@ Route::middleware([
 Route::middleware([
     'auth',
     'password.changed',
+    'email.verified',
     'role:employee',
 ])
     ->prefix('employee')
@@ -381,6 +385,7 @@ Route::middleware([
 Route::middleware([
     'auth',
     'password.changed',
+    'email.verified',
 ])
     ->group(function (): void {
         Route::get('profile', [ProfileController::class, 'edit'])

@@ -215,6 +215,7 @@ class PMController extends Controller
             'deadline' => [
                 'nullable',
                 'date',
+                'after_or_equal:today',
                 'after_or_equal:start_date',
             ],
 
@@ -382,6 +383,9 @@ class PMController extends Controller
             'deadline' => [
                 'nullable',
                 'date',
+                $request->input('deadline') !== $project->deadline?->format('Y-m-d')
+                    ? 'after_or_equal:today'
+                    : null,
                 'after_or_equal:start_date',
             ],
 
@@ -1214,10 +1218,10 @@ class PMController extends Controller
             'deadline' => [
                 'nullable',
                 'date',
+                'after_or_equal:today',
                 $project->start_date
-                ? 'after_or_equal:'.
-                    $project->start_date->format('Y-m-d')
-                : null,
+                    ? 'after_or_equal:'.$project->start_date->format('Y-m-d')
+                    : null,
                 $project->deadline
                 ? 'before_or_equal:'.
                     $project->deadline->format('Y-m-d')
@@ -1420,6 +1424,9 @@ class PMController extends Controller
             'deadline' => [
                 'nullable',
                 'date',
+                $request->input('deadline') !== $task->deadline?->format('Y-m-d')
+                    ? 'after_or_equal:today'
+                    : null,
                 $project->start_date
                     ? 'after_or_equal:'.$project->start_date->format('Y-m-d')
                     : null,

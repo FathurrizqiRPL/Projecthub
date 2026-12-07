@@ -47,7 +47,7 @@
         </a>
     </div>
 
-    <form method="GET" action="{{ route('admin.users.index') }}" class="mb-6 grid gap-3 lg:grid-cols-[1fr_200px_180px_auto]">
+    <form method="GET" action="{{ route('admin.users.index') }}" class="mb-6 grid gap-3 lg:grid-cols-[1fr_180px_160px_190px_auto]">
         <input
             type="text"
             name="search"
@@ -69,6 +69,13 @@
             <option value="inactive" @selected($filters['status'] === 'inactive')>Nonaktif</option>
         </select>
 
+        <select name="email_status" class="rounded-xl border-slate-300 bg-[#fffdfa] text-sm shadow-sm focus:border-red-500 focus:ring-red-500">
+            <option value="">Semua Status Email</option>
+            <option value="missing" @selected($filters['email_status'] === 'missing')>Belum diisi</option>
+            <option value="pending" @selected($filters['email_status'] === 'pending')>Menunggu verifikasi</option>
+            <option value="verified" @selected($filters['email_status'] === 'verified')>Terverifikasi</option>
+        </select>
+
         <button type="submit" class="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700">
             Cari
         </button>
@@ -84,6 +91,7 @@
                         <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">Role</th>
                         <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">Departemen</th>
                         <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">Status</th>
+                        <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">Status email</th>
                         <th class="px-6 py-4 text-right text-xs font-semibold uppercase tracking-wider text-slate-400">Aksi</th>
                     </tr>
                 </thead>
@@ -98,7 +106,7 @@
                                     </div>
                                     <div class="min-w-0">
                                         <p class="truncate text-sm font-semibold text-slate-800">{{ $user->name }}</p>
-                                        <p class="truncate text-xs text-slate-400">{{ $user->email ?: 'email belum diisi' }}</p>
+                                        <p class="truncate text-xs text-slate-400">{{ $user->email ?: 'Email akan diisi oleh pengguna' }}</p>
                                     </div>
                                 </div>
                             </td>
@@ -114,6 +122,17 @@
                                     {{ $user->status === 'active' ? 'Aktif' : 'Nonaktif' }}
                                 </span>
                             </td>
+                            <td class="px-6 py-4">
+                                <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold {{
+                                    ! $user->email
+                                        ? 'bg-slate-100 text-slate-500'
+                                        : ($user->email_verified_at
+                                            ? 'bg-emerald-50 text-emerald-600'
+                                            : 'bg-amber-50 text-amber-700')
+                                }}">
+                                    {{ $user->emailVerificationStatus() }}
+                                </span>
+                            </td>
                             <td class="px-6 py-4 text-right">
                                 <a href="{{ route('admin.users.show', $user) }}" class="text-sm font-semibold text-red-600 transition hover:text-red-700">
                                     Detail
@@ -122,7 +141,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="px-6 py-12 text-center">
+                            <td colspan="7" class="px-6 py-12 text-center">
                                 <p class="text-sm font-medium text-slate-500">Pengguna tidak ditemukan.</p>
                                 <p class="mt-1 text-xs text-slate-400">Coba edit kata pencarian atau saring.</p>
                             </td>

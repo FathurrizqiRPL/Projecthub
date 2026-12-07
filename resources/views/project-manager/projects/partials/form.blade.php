@@ -38,7 +38,24 @@
     @enderror
 </div>
 
-<div class="grid gap-5 md:grid-cols-2">
+@php
+    $todayDate = today()->format('Y-m-d');
+    $projectStartDate = old(
+        'start_date',
+        isset($project)
+            ? $project->start_date?->format('Y-m-d')
+            : ''
+    );
+    $minimumProjectDeadline = max(
+        $todayDate,
+        $projectStartDate ?: $todayDate
+    );
+@endphp
+
+<div
+    class="grid gap-5 md:grid-cols-2"
+    x-data="{ startDate: @js($projectStartDate), today: @js($todayDate) }"
+>
 
     <div>
         <label class="text-sm font-semibold text-slate-700">
@@ -48,12 +65,8 @@
         <input
             type="date"
             name="start_date"
-            value="{{ old(
-                'start_date',
-                isset($project)
-                    ? $project->start_date?->format('Y-m-d')
-                    : ''
-            ) }}"
+            value="{{ $projectStartDate }}"
+            x-model="startDate"
             @if (! isset($project)) min="{{ today()->format('Y-m-d') }}" @endif
             class="mt-2 w-full rounded-xl border-slate-300
                    focus:border-red-500 focus:ring-red-500"
@@ -80,6 +93,10 @@
                     ? $project->deadline?->format('Y-m-d')
                     : ''
             ) }}"
+            @if (! isset($project) || ! $project->deadline || $project->deadline->format('Y-m-d') >= $todayDate)
+                min="{{ $minimumProjectDeadline }}"
+                :min="startDate && startDate > today ? startDate : today"
+            @endif
             class="mt-2 w-full rounded-xl border-slate-300
                    focus:border-red-500 focus:ring-red-500"
         >

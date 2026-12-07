@@ -169,7 +169,7 @@
             <div>
                 <label for="deadline" class="text-sm font-semibold text-slate-700">Tenggat</label>
                 <input id="deadline" name="deadline" type="date" value="{{ old('deadline') }}"
-                    @if ($project->start_date) min="{{ $project->start_date->format('Y-m-d') }}" @endif
+                    min="{{ max(today()->format('Y-m-d'), $project->start_date?->format('Y-m-d') ?? '') }}"
                     @if ($project->deadline) max="{{ $project->deadline->format('Y-m-d') }}" @endif
                     class="block w-full mt-2 text-sm bg-white shadow-sm rounded-xl border-slate-300 text-slate-700 focus:border-red-500 focus:ring-red-500">
                 <p class="mt-2 text-xs text-slate-400">

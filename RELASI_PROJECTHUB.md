@@ -16,6 +16,7 @@ menghubungkan kedua tabel.
 
 | Tabel A | Nama relasi (kata dasar) | Tabel B | Kardinalitas | Atribut penghubung (FK → PK) |
 |---|---|---|---|---|
+| `departments` | Memiliki | `users` | 1:M | `users.department_id` → `departments.id` |
 | `users` | Membuat | `projects` | 1:M | `projects.created_by` → `users.id` |
 | `projects` | Memiliki | `project_stages` | 1:M | `project_stages.project_id` → `projects.id` |
 | `projects` | Tahap aktif | `project_stages` | M:0..1* | `projects.current_stage_id` → `project_stages.id` |
@@ -40,22 +41,24 @@ menghubungkan kedua tabel.
 | `revision_items` | Memiliki | `revision_attachments` | 1:M | `revision_attachments.revision_item_id` → `revision_items.id` |
 | `users` | Unggah | `revision_attachments` | 1:M | `revision_attachments.uploaded_by` → `users.id` |
 
-Terdapat **23 kelompok relasi** pada tabel di atas dan **26 atribut foreign
+Terdapat **24 kelompok relasi** pada tabel di atas dan **27 atribut foreign
 key**. Relasi lampiran tugas menambahkan dua foreign key: satu ke `tasks` dan
 satu ke `users` sebagai pengunggah. Tiga kelompok relasi pengguna ke tugas,
 subtugas, dan revisi masing-masing memuat dua foreign key dengan peran berbeda.
 
 ## ERD ringkas
 
-Diagram Mermaid berikut merangkum seluruh 12 tabel. Namun, impor Mermaid ke
+Diagram Mermaid berikut merangkum seluruh 13 tabel. Namun, impor Mermaid ke
 Draw.io tidak mempertahankan ukuran dan tata letak shape secara konsisten.
-Untuk diagram jurnal, gunakan file native [ProjectHub-ERD.drawio](./ProjectHub-ERD.drawio):
-kotak tabel berukuran 288 × 128 dan belah ketupat 120 × 120. Konektor memakai
+File native [ProjectHub-ERD.drawio](./ProjectHub-ERD.drawio) belum disinkronkan
+untuk menambahkan tabel `departments`. Untuk format diagram jurnal, kotak tabel
+berukuran 288 × 128 dan belah ketupat 120 × 120. Konektor memakai
 rute siku otomatis, sementara shape memiliki latar putih agar garis tidak
 tampak menembus tabel. Beberapa foreign key antara pasangan tabel yang sama
 diringkas menjadi satu relasi; rincian tetap tersedia pada tabel Relasi di atas.
-File Draw.io juga menyediakan halaman terpisah untuk atribut setiap tabel
-selain `users`; atribut primary key dan foreign key digarisbawahi.
+File Draw.io menyediakan halaman atribut terpisah untuk tabel selain `users`,
+tetapi halaman `departments` belum ditambahkan; atribut primary key dan foreign
+key digarisbawahi.
 
 ```mermaid
 ---
@@ -70,6 +73,7 @@ config:
     algorithm: stress
 ---
 flowchart LR
+    DEPARTMENTS["departments"]
     USERS["users"]
     PROJECTS["projects"]
     PROJECT_STAGES["project_stages"]
@@ -82,6 +86,10 @@ flowchart LR
     REVISION_ITEMS["revision_items"]
     REVISION_ATTACHMENTS["revision_attachments"]
     EXCEPTIONS["project_completion_exceptions"]
+
+    R_DEPARTMENT_USERS{"Miliki"}
+    DEPARTMENTS ---|1| R_DEPARTMENT_USERS
+    R_DEPARTMENT_USERS ---|M| USERS
 
     R_PROJECT_CREATOR{"Buat"}
     USERS ---|1| R_PROJECT_CREATOR
@@ -173,8 +181,8 @@ flowchart LR
 
     classDef table fill:#fff,stroke:#111,stroke-width:2px,font-size:16px,font-weight:bold,width:288px,height:128px,padding:8px;
     classDef relation fill:#fff,stroke:#777,stroke-width:1px,font-size:11px,width:120px,height:120px,padding:2px;
-    class USERS,PROJECTS,PROJECT_STAGES,PROJECT_MEMBERS,TASKS,TASK_ASSIGNEES,TASK_ATTACHMENTS,SUBTASKS,SUBTASK_ATTACHMENTS,REVISION_ITEMS,REVISION_ATTACHMENTS,EXCEPTIONS table
-    class R_PROJECT_CREATOR,R_PROJECT_STAGES,R_PROJECT_MEMBERSHIP,R_USER_MEMBERSHIP,R_PROJECT_TASKS,R_STAGE_TASKS,R_USER_TASKS,R_TASK_ASSIGNEE,R_USER_ASSIGNEE,R_TASK_ATTACHMENT,R_TASK_UPLOADER,R_SUBTASK,R_USER_SUBTASKS,R_SUBTASK_ATTACHMENT,R_SUBTASK_UPLOADER,R_REVISION,R_USER_REVISIONS,R_REVISION_ATTACHMENT,R_REVISION_UPLOADER,R_PROJECT_EXCEPTION,R_TASK_EXCEPTION,R_USER_EXCEPTION relation
+    class DEPARTMENTS,USERS,PROJECTS,PROJECT_STAGES,PROJECT_MEMBERS,TASKS,TASK_ASSIGNEES,TASK_ATTACHMENTS,SUBTASKS,SUBTASK_ATTACHMENTS,REVISION_ITEMS,REVISION_ATTACHMENTS,EXCEPTIONS table
+    class R_DEPARTMENT_USERS,R_PROJECT_CREATOR,R_PROJECT_STAGES,R_PROJECT_MEMBERSHIP,R_USER_MEMBERSHIP,R_PROJECT_TASKS,R_STAGE_TASKS,R_USER_TASKS,R_TASK_ASSIGNEE,R_USER_ASSIGNEE,R_TASK_ATTACHMENT,R_TASK_UPLOADER,R_SUBTASK,R_USER_SUBTASKS,R_SUBTASK_ATTACHMENT,R_SUBTASK_UPLOADER,R_REVISION,R_USER_REVISIONS,R_REVISION_ATTACHMENT,R_REVISION_UPLOADER,R_PROJECT_EXCEPTION,R_TASK_EXCEPTION,R_USER_EXCEPTION relation
 ```
 
 Relasi many-to-many ditunjukkan lewat tabel penghubung: `project_members`
@@ -209,9 +217,11 @@ teknis dapat ditunjuk sebagai tahap aktif oleh beberapa proyek.
   gabungan yang memastikan tugas tersebut berasal dari proyek yang sama.
 - Atribut berikut opsional karena kolomnya nullable: `tasks.cancelled_by`,
   `subtasks.completed_by`, `revision_items.resolved_by`,
-  `projects.current_stage_id`, dan
+  `projects.current_stage_id`, `users.department_id`, dan
   `project_completion_exceptions.task_id`. Metadata `task_attachments.mime_type`
   dan `task_attachments.file_size` juga nullable.
+- Penghapusan departemen dibatasi selama masih ada akun yang memakai
+  `users.department_id` tersebut (`restrictOnDelete`).
 - Penghapusan task menghapus baris `task_attachments` melalui
   `task_attachments.task_id` yang memakai `cascadeOnDelete`; penghapusan akun
   pengunggah dibatasi oleh `task_attachments.uploaded_by` yang memakai

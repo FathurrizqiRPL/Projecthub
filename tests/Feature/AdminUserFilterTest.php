@@ -31,7 +31,7 @@ test('administrator can filter users using a regular get form', function () {
         ->assertDontSee('Different Manager');
 });
 
-test('administrator can set an email when creating and editing a user', function () {
+test('administrator creates users without email and changed emails require verification', function () {
     $admin = User::factory()->create([
         'role' => 'admin',
         'must_change_password' => false,
@@ -39,10 +39,14 @@ test('administrator can set an email when creating and editing a user', function
     $department = Department::create(['name' => 'IT']);
 
     $this->actingAs($admin)
+        ->get(route('admin.users.create'))
+        ->assertOk()
+        ->assertSee('Akan diisi oleh pengguna saat pertama kali masuk.');
+
+    $this->actingAs($admin)
         ->post(route('admin.users.store'), [
             'name' => 'New Project Manager',
             'username' => 'new.pm',
-            'email' => 'new.pm@example.com',
             'role' => 'project_manager',
             'department_id' => $department->id,
         ])
@@ -50,7 +54,13 @@ test('administrator can set an email when creating and editing a user', function
 
     $createdUser = User::query()->where('username', 'new.pm')->firstOrFail();
 
-    expect($createdUser->email)->toBe('new.pm@example.com');
+    expect($createdUser->email)->toBeNull()
+        ->and($createdUser->email_verified_at)->toBeNull();
+
+    $createdUser->forceFill([
+        'email' => 'old.pm@example.com',
+        'email_verified_at' => now(),
+    ])->save();
 
     $this->actingAs($admin)
         ->patch(route('admin.users.update', $createdUser), [
@@ -62,5 +72,32 @@ test('administrator can set an email when creating and editing a user', function
         ])
         ->assertRedirect(route('admin.users.show', $createdUser));
 
-    expect($createdUser->fresh()->email)->toBe('updated.pm@example.com');
+    expect($createdUser->fresh()->email)->toBe('updated.pm@example.com')
+        ->and($createdUser->fresh()->email_verified_at)->toBeNull();
+});
+
+test('administrator can filter users by email verification status', function () {
+    $admin = User::factory()->create([
+        'role' => 'admin',
+        'must_change_password' => false,
+    ]);
+    $missingEmailUser = User::factory()->unverified()->create([
+        'name' => 'Missing Email Employee',
+        'email' => null,
+    ]);
+    User::factory()->unverified()->create([
+        'name' => 'Pending Email Employee',
+        'email' => 'pending@example.com',
+    ]);
+    User::factory()->create([
+        'name' => 'Verified Email Employee',
+        'email' => 'verified@example.com',
+    ]);
+
+    $this->actingAs($admin)
+        ->get(route('admin.users.index', ['email_status' => 'missing']))
+        ->assertOk()
+        ->assertSee($missingEmailUser->name)
+        ->assertDontSee('Pending Email Employee')
+        ->assertDontSee('Verified Email Employee');
 });
